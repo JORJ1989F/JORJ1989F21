@@ -1,6 +1,6 @@
 // Apex Rally: renderer, atmosphere, menus, race flow, pace notes, ghosts, replays, adaptive quality.
 import * as THREE from 'three/webgpu';
-import { texture, time, sin, pass, mrt, normalWorld, cameraViewMatrix, output, normalView, screenUV, vec2, vec3, vec4, float, uniform, luminance, mix, dot, min, max, select, renderOutput, fog, positionWorld, positionView, cameraPosition, normalize, exp, pow, smoothstep } from 'three/tsl';
+import { Fn, uv, texture, time, sin, pass, mrt, normalWorld, cameraViewMatrix, output, normalView, screenUV, vec2, vec3, vec4, float, uniform, luminance, mix, dot, min, max, select, renderOutput, fog, positionWorld, positionView, cameraPosition, normalize, exp, pow, smoothstep } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
@@ -113,6 +113,14 @@ window.RallyLifeDress = (c, rough) => {
   const d = DRESSED[c] || (rough > 0.97 ? ['wgravel', 2.2] : null); if (!d || !DRESS[d[0]]) return null; const T = DRESS[d[0]], p = positionWorld, n = normalWorld.abs(), k = smoothstep(0.45, 0.7, n.y), side = texture(T, vec2(p.x.add(p.z), p.y).div(d[1])).rgb, top = texture(T, p.xz.div(d[1])).rgb;
   const m = new THREE.MeshStandardNodeMaterial({ roughness: rough, metalness: 0, envMapIntensity: 0.5 }), C = new THREE.Color(c).lerp(new THREE.Color(0x5a5548), c === 0x3e6a26 || c === 0x4a7a2c ? 0.35 : 0), base = mix(side, top, k).mul(1.95).mul(vec3(C.r, C.g, C.b)); m.colorNode = vec4(base, 1); m.emissiveNode = base.mul(world.fillNode()); return m;
 };
+// what the extras throw up: soft puffs in place of little cubes
+{ const LOOK = { snow: [0.75, 0.42, 0xf4f8fc], water: [0.42, 0.34, 0xd6e4ec], dust: [0.9, 0.22, 0xb8a888], mud: [0.16, 0.9, 0x6a5844], mote: [0.035, 0.5, 0xfff6c8] }, mats = {};
+  window.RallyPuff = kind => { const L = LOOK[kind]; if (!L || !particles) return null; if (!mats[kind]) mats[kind] = new THREE.SpriteMaterial({ map: particles.puff, color: L[2], transparent: true, opacity: L[1], depthWrite: false }); const m = new THREE.Sprite(mats[kind]); m.scale.setScalar(L[0]); return m; }; }
+// earth dragged onto the tarmac by cut corners: thin, ragged, and gone at the edges
+{ let mat = null, geo = null;
+  window.RallyDirt = k => { if (!DRESS.wgravel) return null; if (!mat) { geo = new THREE.PlaneGeometry(2.6, 7).rotateX(-Math.PI / 2); mat = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      const w = positionWorld.xz, c = texture(DRESS.wgravel, w.div(1.7)).rgb, e = uv().sub(0.5).mul(2), n = texture(DRESS.wgravel, w.div(9.3)).g.mul(0.75).add(texture(DRESS.wgravel, w.div(2.9)).r.mul(0.35)), base = c.mul(vec3(0.21, 0.15, 0.095)); mat.colorNode = vec4(base, 1); mat.emissiveNode = base.mul(world.fillNode()); mat.opacityNode = smoothstep(0.3, 0.75, float(1).sub(e.dot(e)).add(n.sub(0.55).mul(1.7))).mul(smoothstep(1.0, 0.7, e.dot(e))).mul(0.8); }
+    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.renderOrder = 1; return m; }; }
 let life = null, lifeRoad = null, lifeX = null; // birds, animals, marshals, the media helicopter and more, from rallylife.js
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.15, 16000);
 scene.fog = new THREE.FogExp2(0xbcd0e2, 0.0005);
@@ -188,6 +196,9 @@ function applyPR() { renderer.setPixelRatio(pr); texelU.value.set(1 / (innerWidt
 // ---------------- sky, lights, environment ----------------
 const sky = new SkyMesh(); sky.scale.setScalar(12000); scene.add(sky);
 const envScene = new THREE.Scene(); const envSky = new SkyMesh(); envSky.scale.setScalar(1000); envScene.add(envSky);
+// the glow round a low sun is a hundred times brighter than the rest of the sky. It is eased down to a level that still shines
+// without wiping out the road ahead; the sun's own disc keeps its full strength
+for (const s of [sky, envSky]) { const c = s.material.colorNode; s.material.colorNode = Fn(() => { const v = vec4(c).toVar(), l = max(v.r, max(v.g, v.b)).toVar(), x = max(l.sub(0.5), 0); return vec4(v.rgb.mul(l.min(0.5).add(x.div(x.div(0.62).add(1))).div(max(l, 1e-4))), 1); })(); }
 const pmrem = new THREE.PMREMGenerator(renderer); let envRT = null;
 const stars = makeStars(); stars.visible = false; scene.add(stars);
 sky.showSunDisc.value = 0; // the sky shader's sun is twice the real size: sky.js draws a true-size, limb-darkened one
@@ -1689,7 +1700,7 @@ async function start(data) {
   state = 'menu'; store.set('starting', 0);
   $('title').hidden = false; padSetFocus(null);
   $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 260);
-  window.__apex = { world, get veh() { return veh; }, get lights() { return lightsSet; }, get tyreT() { return tyreT; }, input, startRace, get state() { return state; }, renderer, camera, scene, get pipeline() { return pipeline; }, webgpu, setQ: k => { S.quality = k; },
+  window.__apex = { THREE, world, get veh() { return veh; }, get lights() { return lightsSet; }, get tyreT() { return tyreT; }, input, startRace, get state() { return state; }, renderer, camera, scene, get pipeline() { return pipeline; }, webgpu, setQ: k => { S.quality = k; },
     advance(sec, draw = true, h = 1 / 60) { manual = true; const n = Math.round(sec / h); for (let i = 0; i < n; i++) tick(h, false); if (draw) tick(h, true); },
     resume() { manual = false; }, setCamForTest: i => setCam(i), goTo(i) { carIdx = i; resetCar(0); if (race) race.s = world.S[i]; rig.init = false; noteIdx = Math.max(0, world.notes.findIndex(n => n.s > world.S[i] - 5)); }, pickCar: i => { S.car = i; return spawnCar(); }, set interp(v) { ip.disabled = !v; }, look: v => { testLook = v; }, get carMesh() { return carMesh; }, S, SETS, get Q() { return Q; }, get pr() { return pr; }, titleGo, ask, drawSets, change, padUI, get focus() { return padFocus; }, menuKey, LOCATIONS, CARS, useReal, loadStage, spawnCar, get building() { return building; }, toMenu, finishRace, audio, REAL, resetCar, refreshQ, camName: i => CAMS[i].name, setMode, flat, sun, get race() { return race; }, get field() { return field; }, get champ() { return champ; }, champGo, showResults, initGPU };
 }

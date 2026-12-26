@@ -52,9 +52,9 @@
       for (const [mat, list] of byMat) { if (list.length < 2) { const i = gone.indexOf(list[0]); if (i >= 0) gone.splice(i, 1); continue; }
         let nv = 0, ni = 0; for (const o of list) { nv += o.geometry.attributes.position.count; ni += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count; }
         const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); let vo = 0, io = 0;
-        for (const o of list) { const e = o.matrixWorld.elements, pa = o.geometry.attributes.position.array, na = o.geometry.attributes.normal.array, n = pa.length / 3;
+        for (const o of list) { const e = o.matrixWorld.elements, pa = o.geometry.attributes.position.array, na = o.geometry.attributes.normal.array, n = pa.length / 3, iu = 1 / (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] || 1), iv = 1 / (e[4] * e[4] + e[5] * e[5] + e[6] * e[6] || 1), iw = 1 / (e[8] * e[8] + e[9] * e[9] + e[10] * e[10] || 1); // a squashed lump needs its slopes squashed the right way too
           for (let i = 0; i < n; i++) { const x = pa[i * 3], y = pa[i * 3 + 1], z = pa[i * 3 + 2]; P[(vo + i) * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[(vo + i) * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[(vo + i) * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
-            const u = na[i * 3], v = na[i * 3 + 1], w = na[i * 3 + 2]; let nx = e[0] * u + e[4] * v + e[8] * w, ny = e[1] * u + e[5] * v + e[9] * w, nz = e[2] * u + e[6] * v + e[10] * w; const l = Math.hypot(nx, ny, nz) || 1; N[(vo + i) * 3] = nx / l; N[(vo + i) * 3 + 1] = ny / l; N[(vo + i) * 3 + 2] = nz / l; }
+            const u = na[i * 3], v = na[i * 3 + 1], w = na[i * 3 + 2]; const u1 = u * iu, v1 = v * iv, w1 = w * iw; let nx = e[0] * u1 + e[4] * v1 + e[8] * w1, ny = e[1] * u1 + e[5] * v1 + e[9] * w1, nz = e[2] * u1 + e[6] * v1 + e[10] * w1; const l = Math.hypot(nx, ny, nz) || 1; N[(vo + i) * 3] = nx / l; N[(vo + i) * 3 + 1] = ny / l; N[(vo + i) * 3 + 2] = nz / l; }
           const ix = o.geometry.index ? o.geometry.index.array : null; if (ix) for (let i = 0; i < ix.length; i++) I[io + i] = ix[i] + vo; else for (let i = 0; i < n; i++) I[io + i] = vo + i; io += ix ? ix.length : n; vo += n; }
         const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('normal', new T.BufferAttribute(N, 3)); geo.setIndex(new T.BufferAttribute(I, 1)); g.add(new T.Mesh(geo, mat)); }
       for (const o of gone) if (o.parent) o.parent.remove(o);
@@ -146,8 +146,8 @@
     // ---- particles: sparks, splashes, dust from the helicopter's rotor wash
     const o0dust = 0xb8a888, parts = []; const pmats = { spark: K.basic(0xffb347), spark2: K.basic(0xffe9a0), water: K.basic(0xcfe0ea), mud: K.basic(0x6a5844), dust: K.mat(o0dust, 1), snow: K.basic(0xf4f8fc), leaf: K.basic(0x5a7a2a, { side: 2 }), leaf2: K.basic(0x9a7a2a, { side: 2 }) };
     const pg = { spark: K.box(0.04, 0.04, 0.22), spark2: K.box(0.03, 0.03, 0.14), water: K.box(0.09, 0.09, 0.09), mud: K.box(0.08, 0.08, 0.08), dust: K.box(0.16, 0.12, 0.16), snow: K.box(0.22, 0.2, 0.22), leaf: K.box(0.12, 0.01, 0.08), leaf2: K.box(0.1, 0.01, 0.07) };
-    const emit = (kind, x, y, z, vx, vy, vz, life) => { if (parts.length > (S.opts.lite ? 30 : 90)) return; const m = take('p' + kind, () => K.M(pg[kind], pmats[kind])); m.position.set(x, y, z); m.rotation.set(Math.random() * 3, Math.random() * 3, 0); parts.push({ m, kind, vx, vy, vz, life, t: 0 }); };
-    const stepParts = (dt) => { for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t += dt; const g = p.kind === 'dust' ? -0.6 : p.kind === 'snow' ? 2.5 : p.kind.startsWith('leaf') ? 0.9 : 9.8; p.vy -= g * dt; if (p.kind === 'snow') { p.vx *= 1 - dt * 0.8; p.vz *= 1 - dt * 0.8; p.m.scale.setScalar(1 + p.t * 1.6); }
+    const emit = (kind, x, y, z, vx, vy, vz, life) => { if (parts.length > (S.opts.lite ? 30 : 90)) return; const m = take('p' + kind, () => (G.RallyPuff && G.RallyPuff(kind)) || K.M(pg[kind], pmats[kind])); m.position.set(x, y, z); m.rotation.set(Math.random() * 3, Math.random() * 3, 0); parts.push({ m, kind, vx, vy, vz, life, t: 0 }); };
+    const stepParts = (dt) => { for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t += dt; const g = p.kind === 'dust' ? -0.6 : p.kind === 'snow' ? 2.5 : p.kind.startsWith('leaf') ? 0.9 : 9.8; p.vy -= g * dt; if (p.kind === 'snow') { p.vx *= 1 - dt * 0.8; p.vz *= 1 - dt * 0.8; p.m.scale.setScalar(p.m.isSprite ? 0.55 * (1 + p.t * 1.6) * Math.min(1, (p.life - p.t) * 5) : 1 + p.t * 1.6); }
         if (p.kind.startsWith('leaf')) { p.vy = Math.max(p.vy, -1.1); p.vx += Math.sin(S.t * 3 + p.t * 5) * dt * 2; p.m.rotation.x += dt * 4; p.m.rotation.z += dt * 3; }
         p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt; if (p.kind.startsWith('spark')) p.m.lookAt(p.m.position.x + p.vx, p.m.position.y + p.vy, p.m.position.z + p.vz);
         if (p.t > p.life) { give('p' + p.kind, p.m); parts.splice(i, 1); } } };
@@ -380,8 +380,8 @@
         // ---- gravel piled on the outside of corners (gravel roads), dirt dragged onto the tarmac on the inside (sealed roads)
         along('berm', 90, 60, 220, (k) => { const s = k * 90 + 30, t = turnAt(s); return Math.abs(t) > 0.45 ? { s, side: t > 0 ? 1 : -1 } : null; },
           (p, k) => { const g = new K.Group(); if (gravelRoad) { const m = K.mat(o.gravelCol || 0xa08a6c, 0.98); for (let i = 0; i < 6; i++) { const b = K.M(K.crag(i % 4, 12), m); b.scale.set(0.95, 0.15, 2.7); place(b, p.s + (i - 2.5) * 5, p.side * (hw() - 0.2 + hash(k, 180 + i) * 0.5), 0.06); g.add(b); } }
-            else { const m = K.mat(0x6a5236, 0.95); for (let i = 0; i < 5; i++) { const pts = []; for (let j = 0; j < 9; j++) { const a = j / 9 * TAU; pts.push(Math.cos(a) * (0.7 + hash(k, 190 + i * 9 + j) * 0.8), Math.sin(a) * (2 + hash(k, 200 + i + j) * 2)); } const d = K.M(K.flat(pts), m); place(d, p.s + (i - 2) * 4, -p.side * (hw() - 0.9), S.opts.roadLift ?? 0.14); g.add(d); } }
-            K.bake(g); root.add(g); return g; }, (o) => root.remove(o));
+            else { const m = K.mat(0x6a5236, 0.95); for (let i = 0; i < 5; i++) { const pts = []; for (let j = 0; j < 9; j++) { const a = j / 9 * TAU; pts.push(Math.cos(a) * (0.7 + hash(k, 190 + i * 9 + j) * 0.8), Math.sin(a) * (2 + hash(k, 200 + i + j) * 2)); } const d = (G.RallyDirt && G.RallyDirt(i + k)) || K.M(K.flat(pts), m); place(d, p.s + (i - 2) * 4, -p.side * (hw() - 0.9), S.opts.roadLift ?? 0.14); g.add(d); } }
+            if (gravelRoad || !G.RallyDirt) K.bake(g); root.add(g); return g; }, (o) => root.remove(o));
         // ---- potholes and washboard ripples on gravel
         along('holes', 110, 60, 200, (k) => gravelRoad && hash(k, 211) < 0.45 ? { s: k * 110 + hash(k, 212) * 60, wash: hash(k, 213) < 0.45 } : null,
           (p, k) => { const g = new K.Group(), m = K.mat(0x4a3e30, 0.95);
@@ -396,7 +396,7 @@
           dd.lat -= dd.side * dt * 2.2; const base = S.road.at(dd.s, dd.lat); if (Math.random() < dt * 40) { const a = Math.random() * TAU, h = Math.random() * 14; emit('dust', base[0] + Math.cos(a) * (0.5 + h * 0.18), base[1] + h, base[2] + Math.sin(a) * (0.5 + h * 0.18), -Math.sin(a) * 5, 0.8, Math.cos(a) * 5, 1.2); } }
 
         // ---- insects and pollen drifting in the sunlight round the car
-        if (!L.motes) { L.motes = []; for (let i = 0; i < 18; i++) { const m = K.M(K.box(0.03, 0.03, 0.03), K.basic(i % 3 ? 0xfff6c8 : 0x2a2a20)); m.userData.ph = Math.random() * 100; root.add(m); L.motes.push(m); } }
+        if (!L.motes) { L.motes = []; for (let i = 0; i < 18; i++) { const m = (G.RallyPuff && G.RallyPuff('mote')) || K.M(K.box(0.03, 0.03, 0.03), K.basic(i % 3 ? 0xfff6c8 : 0x2a2a20)); m.userData.ph = Math.random() * 100; root.add(m); L.motes.push(m); } }
         const motesOn = !o.night && !o.wet && region !== 'snow' && !o.lite;
         for (const m of L.motes) { m.visible = motesOn; if (!motesOn) continue; const u = m.userData; if (!u.p || Math.hypot(u.p[0] - c.x, u.p[2] - c.z) > 14) u.p = [c.x + (Math.random() - 0.5) * 20 + fx * 6, c.y + 0.5 + Math.random() * 2.5, c.z + (Math.random() - 0.5) * 20 + fz * 6];
           u.p[0] += Math.sin(S.t * 0.7 + u.ph) * dt * 0.5; u.p[1] += Math.sin(S.t * 1.3 + u.ph * 2) * dt * 0.3; u.p[2] += Math.cos(S.t * 0.6 + u.ph) * dt * 0.5; m.position.set(u.p[0], u.p[1], u.p[2]); }
