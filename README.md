@@ -1,6 +1,6 @@
 # JORJ1989F21: Apex Rally Beta
 
-**Apex Rally Beta** is being built here. It is not finished yet; the game is on its way on the `beta-work` branch.
+**Apex Rally Beta** is being built here, and each step is pushed as it is made. It is not finished yet, so it is not in the library.
 
 Part of [J@ck's Projects](https://jorj1989f.github.io/JORJ1989F10/).
 
