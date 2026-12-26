@@ -23,6 +23,7 @@ import { CarPicture, LAYER_CAR, LAYER_HIDDEN, LAYER_GHOST, skyLight, flatSkidMat
 import { clamp, lerp, hashStr, wrapAngle } from './util.js';
 import { LIGHT } from './region.js';
 import { GROUND } from './surfaces.js';
+import { crew } from './crew.js';
 import { makeSettings, rowHTML, step, TABS } from './settings.js';
 import { Clouds } from './clouds.js';
 import { evened } from './mason.js';
@@ -106,8 +107,8 @@ function sunHidden() {
   return 0;
 }
 // the bales, walls, hedges, logs, stones, heaps and fords along the road (rallylife.js) wear the same photographs as the land
-const DRESS = {}; const dressReady = Promise.all(['cliff', 'wallstone2', 'wmoss', 'wgravel', 'thatch2', 'leaf/b_oak'].map(async n => { DRESS[n] = (await evened(n)).c; }));
-const DRESSED = { 0xa0583a: ['cliff', 5], 0xb86a44: ['cliff', 5], 0x8a4a30: ['cliff', 5], 0x55585c: ['cliff', 5], 0x6a6c70: ['cliff', 5], 0x4a4c50: ['cliff', 5], 0x7a756a: ['wallstone2', 2.2], 0x8a8478: ['wallstone2', 2.2], 0x9a9488: ['wallstone2', 2.2], 0x6a655c: ['cliff', 5], 0x7a7468: ['cliff', 3], 0x3e6a26: ['wmoss', 1.7], 0x4a7a2c: ['wmoss', 1.7], 0xd8b860: ['thatch2', 1.6], 0x6a4a2e: ['leaf/b_oak', 1.6] };
+const DRESS = {}; const dressReady = Promise.all(['wrockg', 'wstrata', 'wallstone2', 'wmoss', 'wgravel', 'thatch2', 'leaf/b_oak'].map(async n => { DRESS[n] = (await evened(n)).c; }));
+const DRESSED = { 0xa0583a: ['wstrata', 4], 0xb86a44: ['wstrata', 4], 0x8a4a30: ['wstrata', 4], 0x55585c: ['wrockg', 3.4], 0x6a6c70: ['wrockg', 3.4], 0x4a4c50: ['wrockg', 3.4], 0x7a756a: ['wallstone2', 2.2], 0x8a8478: ['wallstone2', 2.2], 0x9a9488: ['wallstone2', 2.2], 0x6a655c: ['wrockg', 3.4], 0x7a7468: ['wrockg', 2.4], 0x3e6a26: ['wmoss', 1.7], 0x4a7a2c: ['wmoss', 1.7], 0xd8b860: ['thatch2', 1.6], 0x6a4a2e: ['leaf/b_oak', 1.6] };
 window.RallyLifeDress = (c, rough) => {
   if (c === 0x3c4a52 && rough < 0.1) { const m = new THREE.MeshStandardNodeMaterial({ color: 0x24343a, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.82, envMapIntensity: 1.3 }), w = positionWorld.xz, t = time; const r = vec3(sin(w.x.mul(3.1).add(w.y.mul(1.7)).add(t.mul(2.2))).add(sin(w.x.mul(-5.3).add(w.y.mul(7.1)).add(t.mul(3.1)))).mul(0.05), 1, sin(w.y.mul(3.7).sub(w.x.mul(2.3)).add(t.mul(2.6))).add(sin(w.y.mul(8.9).add(w.x.mul(4.1)).sub(t.mul(2.9)))).mul(0.05)); m.normalNode = normalize(cameraViewMatrix.mul(vec4(normalize(r), 0)).xyz); return m; }
   const d = DRESSED[c] || (rough > 0.97 ? ['wgravel', 2.2] : null); if (!d || !DRESS[d[0]]) return null; const T = DRESS[d[0]], p = positionWorld, n = normalWorld.abs(), k = smoothstep(0.45, 0.7, n.y), side = texture(T, vec2(p.x.add(p.z), p.y).div(d[1])).rgb, top = texture(T, p.xz.div(d[1])).rgb;
@@ -122,6 +123,7 @@ window.RallyLifeDress = (c, rough) => {
   window.RallyDirt = k => { if (!DRESS.wgravel) return null; if (!mat) { geo = new THREE.PlaneGeometry(2.6, 7).rotateX(-Math.PI / 2); mat = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       const w = positionWorld.xz, c = texture(DRESS.wgravel, w.div(1.7)).rgb, e = uv().sub(0.5).mul(2), n = texture(DRESS.wgravel, w.div(9.3)).g.mul(0.75).add(texture(DRESS.wgravel, w.div(2.9)).r.mul(0.35)), base = c.mul(vec3(0.21, 0.15, 0.095)); mat.colorNode = vec4(base, 1); mat.emissiveNode = base.mul(world.fillNode()); mat.opacityNode = smoothstep(0.3, 0.75, float(1).sub(e.dot(e)).add(n.sub(0.55).mul(1.7))).mul(smoothstep(1.0, 0.7, e.dot(e))).mul(0.8); }
     const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.renderOrder = 1; return m; }; }
+window.RallyCrew = () => crew(() => world.fillNode());
 let life = null, lifeRoad = null, lifeX = null; // birds, animals, marshals, the media helicopter and more, from rallylife.js
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.15, 16000);
 scene.fog = new THREE.FogExp2(0xbcd0e2, 0.0005);
@@ -297,6 +299,8 @@ function applyAtmosphere() {
 // ---------------- world, car, effects ----------------
 const world = new World(scene, renderer); world.flatFocus = flat.focus;
 const particles = new Particles(QUALITY.ultra.particles); scene.add(particles.points);
+// dust hangs behind the car, not over it: thinner than it was, and it clears right in front of the camera
+particles.mat.opacityNode = particles.mat.opacityNode.mul(0.5).mul(smoothstep(1.5, 7, positionView.z.negate()));
 const skids = new Skids(6000); scene.add(skids.mesh); skids.gloss = skids.mesh.material; const flatSkids = flatSkidMaterial();
 const snowfall = new Snowfall(isTouch ? 2000 : 4000); snowfall.points.visible = false; scene.add(snowfall.points);
 const rain = new Rain(isTouch ? 3000 : 6000); rain.points.visible = false; scene.add(rain.points);
@@ -1703,6 +1707,8 @@ async function start(data) {
   $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 260);
   window.__apex = { THREE, world, get veh() { return veh; }, get lights() { return lightsSet; }, get tyreT() { return tyreT; }, input, startRace, get state() { return state; }, renderer, camera, scene, get pipeline() { return pipeline; }, webgpu, setQ: k => { S.quality = k; },
     advance(sec, draw = true, h = 1 / 60) { manual = true; const n = Math.round(sec / h); for (let i = 0; i < n; i++) tick(h, false); if (draw) tick(h, true); },
-    resume() { manual = false; }, setCamForTest: i => setCam(i), goTo(i) { carIdx = i; resetCar(0); if (race) race.s = world.S[i]; rig.init = false; noteIdx = Math.max(0, world.notes.findIndex(n => n.s > world.S[i] - 5)); }, pickCar: i => { S.car = i; return spawnCar(); }, set interp(v) { ip.disabled = !v; }, look: v => { testLook = v; }, get carMesh() { return carMesh; }, S, SETS, get Q() { return Q; }, get pr() { return pr; }, titleGo, ask, drawSets, change, padUI, get focus() { return padFocus; }, menuKey, LOCATIONS, CARS, useReal, loadStage, spawnCar, get building() { return building; }, toMenu, finishRace, audio, REAL, resetCar, refreshQ, camName: i => CAMS[i].name, setMode, flat, sun, get race() { return race; }, get field() { return field; }, get champ() { return champ; }, champGo, showResults, initGPU };
+    resume() { manual = false; }, setCamForTest: i => setCam(i), goTo(i) { carIdx = i; resetCar(0); if (race) race.s = world.S[i]; rig.init = false; noteIdx = Math.max(0, world.notes.findIndex(n => n.s > world.S[i] - 5)); }, pickCar: i => { S.car = i; return spawnCar(); }, set interp(v) { ip.disabled = !v; }, look: v => { testLook = v; }, get carMesh() { return carMesh; }, S, SETS, step, lostGfx, get paused() { return paused; }, get race() { return race; }, get rig() { return rig; }, get Q() { return Q; },
+    // what the settings really did, for tools/test.py
+    probe: () => { let trees = 0, blades = 0; world.group && world.group.traverse(o => { if (o.isInstancedMesh || o.count > 1) blades += o.count || 0; if (o.isMesh) trees++; }); const st = document.documentElement.style; return JSON.stringify({ px: Math.round(pr * 1000), size: [renderer.domElement.width, renderer.domElement.height], shadow: sun.shadow.mapSize.x, R: sun.shadow.camera.right, trees, blades, q: [Q.tex, Q.aniso, Q.treeDetail, Q.particles, Q.treeShadow, Q.ao, Q.aoScale, Q.fxaa, Q.msaa, Q.bloom, Q.bloomK, Q.clouds, Q.grass, Q.backTrees], lod: [world.lodD?.value, world.shrubD?.value], env: scene.environmentIntensity, u: [userU.value.toArray(), cvU.map(u => u.value.toArray()), vigU.value, rimU.value], wx: [snowfall.points.count, rain.points.count], glare: window.RallyGlare, flash: window.RallyFlash, cap: S.fpsCap, auto: S.autoRes, blur: S.blur, fps: $('hFps').hidden, look: S.look, view: document.getElementById('view').style.cssText.length + (document.querySelector('canvas').style.filter || ''), cam: [S.cam, S.v2], cls: document.body.className, vars: st.cssText, touch: $('touch').className, unit: $('hUnit').textContent, hud: $('hud').className, mode: S.mode, time: S.time, level: S.level, lite: !!(carMesh && carMesh.lite), snd: JSON.stringify(audio.mix || S.snd), voice: audio.voice, mute: S.sound, pad: JSON.stringify(S.pad), noask: store.get('noask', false), shake: S.acc.shake, exp: expo.base }); }, get pr() { return pr; }, titleGo, ask, drawSets, change, padUI, get focus() { return padFocus; }, get __setF() { return padSetFocus; }, menuKey, LOCATIONS, CARS, useReal, loadStage, spawnCar, get building() { return building; }, toMenu, finishRace, audio, REAL, resetCar, refreshQ, camName: i => CAMS[i].name, setMode, flat, sun, get race() { return race; }, get field() { return field; }, get champ() { return champ; }, champGo, showResults, initGPU };
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});

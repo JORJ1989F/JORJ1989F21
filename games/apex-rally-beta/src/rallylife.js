@@ -51,12 +51,12 @@
       g.traverse((o) => { if (!o.isMesh || o === g || keep(o)) return; let p = o.parent; while (p && p !== g) { if (keep(p)) return; p = p.parent; } const k = o.material; (byMat.get(k) || byMat.set(k, []).get(k)).push(o); gone.push(o); });
       for (const [mat, list] of byMat) { if (list.length < 2) { const i = gone.indexOf(list[0]); if (i >= 0) gone.splice(i, 1); continue; }
         let nv = 0, ni = 0; for (const o of list) { nv += o.geometry.attributes.position.count; ni += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count; }
-        const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); let vo = 0, io = 0;
+        const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), Q = mat.vertexColors ? new Float32Array(nv * 3) : null, I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); let vo = 0, io = 0;
         for (const o of list) { const e = o.matrixWorld.elements, pa = o.geometry.attributes.position.array, na = o.geometry.attributes.normal.array, n = pa.length / 3, iu = 1 / (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] || 1), iv = 1 / (e[4] * e[4] + e[5] * e[5] + e[6] * e[6] || 1), iw = 1 / (e[8] * e[8] + e[9] * e[9] + e[10] * e[10] || 1); // a squashed lump needs its slopes squashed the right way too
           for (let i = 0; i < n; i++) { const x = pa[i * 3], y = pa[i * 3 + 1], z = pa[i * 3 + 2]; P[(vo + i) * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[(vo + i) * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[(vo + i) * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
             const u = na[i * 3], v = na[i * 3 + 1], w = na[i * 3 + 2]; const u1 = u * iu, v1 = v * iv, w1 = w * iw; let nx = e[0] * u1 + e[4] * v1 + e[8] * w1, ny = e[1] * u1 + e[5] * v1 + e[9] * w1, nz = e[2] * u1 + e[6] * v1 + e[10] * w1; const l = Math.hypot(nx, ny, nz) || 1; N[(vo + i) * 3] = nx / l; N[(vo + i) * 3 + 1] = ny / l; N[(vo + i) * 3 + 2] = nz / l; }
-          const ix = o.geometry.index ? o.geometry.index.array : null; if (ix) for (let i = 0; i < ix.length; i++) I[io + i] = ix[i] + vo; else for (let i = 0; i < n; i++) I[io + i] = vo + i; io += ix ? ix.length : n; vo += n; }
-        const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('normal', new T.BufferAttribute(N, 3)); geo.setIndex(new T.BufferAttribute(I, 1)); g.add(new T.Mesh(geo, mat)); }
+          if (Q) Q.set(o.geometry.attributes.color.array, vo * 3); const ix = o.geometry.index ? o.geometry.index.array : null; if (ix) for (let i = 0; i < ix.length; i++) I[io + i] = ix[i] + vo; else for (let i = 0; i < n; i++) I[io + i] = vo + i; io += ix ? ix.length : n; vo += n; }
+        const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('normal', new T.BufferAttribute(N, 3)); if (Q) geo.setAttribute('color', new T.BufferAttribute(Q, 3)); geo.setIndex(new T.BufferAttribute(I, 1)); const mm = new T.Mesh(geo, mat); if (Q) mm.castShadow = true; g.add(mm); }
       for (const o of gone) if (o.parent) o.parent.remove(o);
       return g; };
     return { Group, mat, basic, box, cyl, ball, crag, flat, M, bake, V3: T.Vector3 || (scene && scene.position.constructor) };
@@ -83,11 +83,11 @@
   // ---------------------------------------------------------------- the people, animals and machines
   function figures(K, T) {
     const skin = [0xd9a888, 0xb07850, 0x8a5a3a, 0xe8c4a0];
-    const person = (top, legs = 0x2b3242, opt = {}) => { const g = new K.Group(), s = skin[(opt.seed || 0) % 4];
+    const X = G.RallyCrew && G.RallyCrew(); const person = (top, legs = 0x2b3242, opt = {}) => { if (X) return X.person(top, legs, Math.abs(opt.seed || 0)); const g = new K.Group(), s = skin[(opt.seed || 0) % 4];
       K.M(K.box(0.34, 0.8, 0.2), K.mat(legs), 0, 0.4, 0, g); const body = K.M(K.box(0.44, 0.6, 0.26), K.mat(top), 0, 1.1, 0, g);
       K.M(K.ball(0.13), K.mat(s), 0, 1.55, 0, g); const armL = K.M(K.box(0.1, 0.55, 0.1), K.mat(top), 0.28, 1.12, 0, g), armR = K.M(K.box(0.1, 0.55, 0.1), K.mat(top), -0.28, 1.12, 0, g);
       K.bake(g, (o) => o === armL || o === armR); g.userData = { body, armL, armR }; return g; };
-    const animal = (kind) => { const g = new K.Group(), C = { sheep: [0xeeeae0, 0x2a2622, 0.9, 0.55, 0.4], cow: [0x3a2a22, 0xeeeae0, 1.6, 0.8, 0.6], goat: [0xb89a76, 0x5a4636, 0.8, 0.5, 0.32], reindeer: [0x7a6250, 0xe8e2d6, 1.3, 0.7, 0.45], deer: [0x9a6a42, 0xf0e6d6, 1.2, 0.75, 0.38], fox: [0xc8601c, 0xf4efe8, 0.7, 0.3, 0.22], horse: [0x5a3a24, 0x1e1612, 1.7, 0.9, 0.5] }[kind] || [0xeeeae0, 0x2a2622, 0.9, 0.55, 0.4];
+    const animal = (kind) => { if (X) return X.animal(kind); const g = new K.Group(), C = { sheep: [0xeeeae0, 0x2a2622, 0.9, 0.55, 0.4], cow: [0x3a2a22, 0xeeeae0, 1.6, 0.8, 0.6], goat: [0xb89a76, 0x5a4636, 0.8, 0.5, 0.32], reindeer: [0x7a6250, 0xe8e2d6, 1.3, 0.7, 0.45], deer: [0x9a6a42, 0xf0e6d6, 1.2, 0.75, 0.38], fox: [0xc8601c, 0xf4efe8, 0.7, 0.3, 0.22], horse: [0x5a3a24, 0x1e1612, 1.7, 0.9, 0.5] }[kind] || [0xeeeae0, 0x2a2622, 0.9, 0.55, 0.4];
       const [c1, c2, L, H, W] = C; const body = K.M(K.box(W, H * 0.6, L), K.mat(c1), 0, H, 0, g);
       for (const [x, z] of [[W / 2 - 0.06, L / 2 - 0.1], [-W / 2 + 0.06, L / 2 - 0.1], [W / 2 - 0.06, -L / 2 + 0.1], [-W / 2 + 0.06, -L / 2 + 0.1]]) K.M(K.box(0.09, H * 0.75, 0.09), K.mat(kind === 'sheep' ? c2 : c1), x, H * 0.37, z, g);
       const head = new K.Group(); head.position.set(0, H * 1.15, L / 2 + 0.05); g.add(head); K.M(K.box(W * 0.55, H * 0.35, L * 0.3), K.mat(kind === 'sheep' ? c2 : c1), 0, 0, 0.1, head);
@@ -118,7 +118,7 @@
       const light = K.M(K.ball(0.12, 6), K.basic(0xff3030), 0, 1.15, -5.9, g);
       K.bake(g, (o) => o === rotor || o === tail || o === light); g.userData = { rotor, tail, light }; return g; };
     // service vehicles: a medical car, a recovery truck, a course car
-    const vehicle = (kind) => { const g = new K.Group(), col = { medical: 0xf4f4f2, recovery: 0xf2b705, course: 0xd8261e }[kind] || 0xeeeeee, dark = K.mat(0x16181c), tyre = K.mat(0x141414);
+    const vehicle = (kind) => { if (X) return X.vehicle(kind); const g = new K.Group(), col = { medical: 0xf4f4f2, recovery: 0xf2b705, course: 0xd8261e }[kind] || 0xeeeeee, dark = K.mat(0x16181c), tyre = K.mat(0x141414);
       const long = kind === 'recovery' ? 6.2 : 4.4; K.M(K.box(1.9, 0.8, long), K.mat(col, 0.45), 0, 0.85, 0, g);
       if (kind === 'recovery') { K.M(K.box(1.95, 1.2, 1.9), K.mat(col, 0.45), 0, 1.6, long / 2 - 1.05, g); K.M(K.box(1.9, 0.1, 3.8), dark, 0, 1.3, -0.9, g); K.M(K.box(0.2, 1.4, 0.2), dark, 0, 2.0, -2.6, g).rotation.x = -0.5; }
       else { K.M(K.box(1.8, 0.7, 2.4), K.mat(col, 0.45), 0, 1.55, -0.2, g); K.M(K.box(1.82, 0.45, 2.0), K.mat(0x2a3340, 0.2), 0, 1.6, -0.2, g); }
