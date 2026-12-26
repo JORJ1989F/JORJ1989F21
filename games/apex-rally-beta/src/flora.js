@@ -15,10 +15,10 @@ export const CELL = {
 };
 let atlasP = null, atlasT = null; export const LUM = {}; // the average light of each picture, so a leaf's own colour comes out true
 export const foliageAtlas = () => atlasT;
-export function prepareFlora(aniso = 4) { return atlasP || (atlasP = makeAtlas(aniso).then(t => (atlasT = t))); }
-async function makeAtlas(aniso) {
+export function prepareFlora(aniso = 4, small = false) { return atlasP || (atlasP = makeAtlas(aniso, small).then(t => (atlasT = t))); }
+async function makeAtlas(aniso, small) {
   const names = ['oak', 'maple', 'aspen', 'olive', 'pine', 'spruce', 'shrub', 'blossom', 'palm', 'fern', 'tuft', 'flowers', 'willow', 'b_oak_c', 'b_pine_c', 'b_birch_c', 'b_palm_c', 'b_willow_c'], I = {};
-  await Promise.all(names.map(async n => { I[n] = await loadBitmap('leaf/' + n + '.webp'); }));
+  await Promise.all(names.map(async n => { I[n] = await loadBitmap((small ? 's/' : '') + 'leaf/' + n + '.webp'); }));
   const cv = makeCanvas(AT, AT), c = cv.getContext('2d', { willReadFrequently: true }), r = mulberry32(2029);
   // red is how light the leaf is, green marks the wood: turned into three near-white leaves, dark, middle and bright, for each tree's own tint
   const cut = (n, lo = 0.62, S = 384, flat = 0.45) => { const b = I[n]; if (!b) return null; const w = S, h = Math.round(S * b.height / b.width), a = makeCanvas(w, h), x = a.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0, w, h); const im = x.getImageData(0, 0, w, h), d = im.data; let m = 0, k2 = 0; for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 128) { m += d[k]; k2++; } m = m / Math.max(1, k2) / 255 || 0.5;
@@ -30,7 +30,7 @@ async function makeAtlas(aniso) {
   const clump = (cell, src, count, size, reach = 0.36) => { if (!src) return; const [x0, y0, w, h] = CELL[cell], cx = x0 + w / 2, cy = y0 + h / 2; c.save(); c.beginPath(); c.rect(x0 + 3, y0 + 3, w - 6, h - 6); c.clip();
     for (let k = 0; k < count; k++) { const t = k / count, a = r() * 6.283, d = Math.sqrt(r()) * reach * w * (1 - t * 0.25), x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * 0.92, lit = t + (r() - 0.5) * 0.4 - (y - cy) / h * 0.7; put(src[lit < 0.36 ? 0 : lit < 0.78 ? 1 : 2], x, y + size * 0.3, size * (0.75 + r() * 0.5), a + Math.PI / 2 + (r() - 0.5) * 0.9); } c.restore(); };
   const S = { oak: cut('oak'), maple: cut('maple'), aspen: cut('aspen'), olive: cut('olive'), pine: cut('pine', 0.56), spruce: cut('spruce', 0.56, 512), shrub: cut('shrub'), blossom: cut('blossom', 0.86), palm: cut('palm', 0.62, 256), fern: cut('fern', 0.62, 256), tuft: cut('tuft', 0.72, 512, 0.68) };
-  clump('oak', S.oak, 74, 190); clump('maple', S.maple, 66, 205); clump('birch', S.aspen, 58, 190, 0.37); clump('olive', S.olive, 30, 235, 0.3); clump('pine', S.pine, 50, 215, 0.34); clump('shrub', S.shrub, 26, 260, 0.27); clump('blossom', S.blossom, 26, 240, 0.32);
+  clump('oak', S.oak, 74, 160, 0.27); clump('maple', S.maple, 66, 170, 0.27); clump('birch', S.aspen, 58, 160, 0.28); clump('olive', S.olive, 30, 200, 0.22); clump('pine', S.pine, 52, 175, 0.26); clump('shrub', S.shrub, 26, 215, 0.2); clump('blossom', S.blossom, 28, 200, 0.24);
   // one bough of spruce, base at the left edge, tip at the right
   if (S.spruce) { const [x0, y0, w, h] = CELL.bough; for (const g of [1, 2]) { c.save(); c.translate(x0 + 2, y0 + h / 2); c.rotate(Math.PI / 2); const s = h * (g === 1 ? 0.98 : 0.86); c.drawImage(S.spruce[g], -s / 2, -w * 0.99, s, w * 0.98); c.restore(); } }
   // a whole spruce, tier over tier, for the far models and the heart of the near ones
@@ -61,12 +61,13 @@ class Builder {
   tube(pts, sides, col, bark, vScale = 0.24) { let prev = null, acc = 0; for (let k = 0; k < pts.length; k++) { const [x, y, z, rad] = pts[k], ring = []; if (k) acc += Math.hypot(x - pts[k - 1][0], y - pts[k - 1][1], z - pts[k - 1][2]); const vv = (acc * vScale) % 2, v2 = vv > 1 ? 2 - vv : vv; for (let s = 0; s <= sides; s++) { const a = s / sides * 6.2832, cx = Math.cos(a), cz = Math.sin(a), uv = this.uvOf(CELL[bark], 0.02 + 0.96 * (s / sides), 0.02 + 0.96 * v2); ring.push(this.v(x + cx * rad, y, z + cz * rad, cx, 0.15, cz, col, uv[0], uv[1], false)); } if (prev) for (let s = 0; s < sides; s++) this.idx.push(prev[s], ring[s], prev[s + 1], prev[s + 1], ring[s], ring[s + 1]); prev = ring; } }
   geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('aFx', new THREE.Float32BufferAttribute(this.fx, 2)); g.setIndex(this.idx); g.computeBoundingSphere(); return g; }
 }
-const rgb = (hex, k = 1) => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; };
+// a leaf's own colour, a little greyer than the paint box says: real woods are quiet
+const rgb = (hex, k = 1) => { const c = new THREE.Color(hex), g = (c.r * 0.3 + c.g * 0.55 + c.b * 0.15), q = k === 1 ? 0 : 0.2; return [lerp(c.r, g, q) * k, lerp(c.g, g, q) * k, lerp(c.b, g, q) * k]; };
 const SNOW = [1.7, 1.78, 1.86], mixc = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 
 // Broadleaf: trunk, limbs that reach into the crown, and clumps of real branches over an uneven dome
 function broadleaf(B, o, far, D) {
-  const r = B.r, bark = rgb(o.barkC || '#b8b0a4', 0.9), leaf = rgb(o.leaf, 1.25 / LUM[o.cell]), cell = CELL[o.cell], H = o.trunkH, R = o.r0, [cw, ch] = o.crown, cy = o.cy, lean = o.lean || 0;
+  const r = B.r, bark = rgb(o.barkC || '#b8b0a4', 0.9), leaf = rgb(o.leaf, 1.05 / LUM[o.cell]), cell = CELL[o.cell], H = o.trunkH, R = o.r0, [cw, ch] = o.crown, cy = o.cy, lean = o.lean || 0;
   if (H > 0) B.tube(far ? [[0, -0.3, 0, R * 1.2], [lean, cy, 0, R * 0.45]] : [[0, -0.3, 0, R * 1.9], [lean * 0.05, 0.35, 0, R * 1.18], [lean * 0.3, H * 0.4, 0.06, R], [lean * 0.7, H * 0.85, -0.05, R * 0.78], [lean, cy, 0, R * 0.42]], far ? 3 : D > 1 ? 8 : 6, bark, o.bark);
   const y0 = cy - ch, yT = cy + ch, N = far ? o.clumps[0] : o.clumps[1], K = o.size;
   const colF = (x, y, z) => { const h = clamp((y - y0) / (yT - y0), 0, 1), out = clamp(Math.hypot(x / cw, (y - cy) / ch, z / cw), 0, 1.2); let c = leaf.map(v => v * lerp(0.46, 1.06, h) * (0.55 + 0.45 * out)); if (o.snow && h > 0.3) c = mixc(c, SNOW, 0.6 * h); return c; };
@@ -82,7 +83,7 @@ function broadleaf(B, o, far, D) {
 }
 // Conifer: rings of drooping boughs round a straight trunk, with the whole tree's picture through the middle for depth
 function conifer(B, o, far, D) {
-  const r = B.r, bark = rgb(o.barkC || '#8a8078', 0.9), leaf = rgb(o.leaf, 1.3 / LUM.bough), leafC = rgb(o.leaf, 1.3 / LUM.conifer), H = o.H, y0 = o.clear, R = o.R;
+  const r = B.r, bark = rgb(o.barkC || '#8a8078', 0.9), leaf = rgb(o.leaf, 1.1 / LUM.bough), leafC = rgb(o.leaf, 1.1 / LUM.conifer), H = o.H, y0 = o.clear, R = o.R;
   const colAt = (y, rad, k = 1, C = leaf) => { const h = clamp((y - y0) / (H - y0), 0, 1), e = clamp(rad / (R * (1.05 - 0.8 * h)), 0, 1); let c = C.map(v => v * lerp(0.62, 1.08, h) * (0.55 + 0.45 * e) * k); if (o.snow) c = mixc(c, SNOW, (0.34 + 0.34 * h) * (0.55 + 0.45 * e)); return c; };
   const sil = (a, k) => { const ax = [Math.cos(a) * R * 1.02, 0, Math.sin(a) * R * 1.02], hh = (H - y0 * 0.7) / 2; B[far ? 'tri' : 'card']([0, y0 * 0.7 + hh, 0], ax, [0, hh, 0], CELL.conifer, (x, y, z) => colAt(y, Math.max(Math.hypot(x, z), R * 0.5), k, leafC), (x, y, z) => [x, R * 0.5, z], r() < 0.5); };
   if (far) { const a0 = r() * 3.14; for (let k = 0; k < 3; k++) sil(a0 + k * 1.0472, 0.98); return; }

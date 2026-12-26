@@ -1,154 +1,53 @@
 <!DOCTYPE html>
+<!-- Apex Rally Beta. Produced by Jack Orville Rose Jr -->
 <html lang="en">
 <head>
-<meta charset="utf-8"><script src="../shared/gamekit.js" data-game="apex-rally" data-levels="open"></script>
-<script src="../shared/pop.js"></script><!-- speed-first --><script>/* the browser's own Math.hypot is about five times slower than this */(function(){var S=Math.sqrt,O=Math.hypot;Math.hypot=function(a,b,c){var n=arguments.length;return n===2?S(a*a+b*b):n===3?S(a*a+b*b+c*c):O.apply(Math,arguments)}})()</script><!-- /speed-first -->
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Apex Rally</title>
-<meta name="author" content="Jack Orville Rose Jr">
-<!-- Produced by Jack Orville Rose Jr -->
-<meta name="claude:search" content="A 3D browser rally racing game in the style of modern world rally championship games. Drive physically simulated rally cars flat out through procedurally generated special stages on gravel, snow, tarmac and sand, with co-driver pace notes, ghost cars, replays and day-to-night lighting. 135 vehicles across twenty-six categories, from Rally1 cars to trophy trucks, kei cars, electric rockets, go-karts, tractors, fire trucks and single seaters, and ten rallies with endless seeded stages. Full controller support in the menus.">
-<link rel="stylesheet" href="fonts/barlow.css">
-<link rel="stylesheet" href="apex.css">
+<title>Apex Rally Beta</title>
+<meta name="author" content="Produced by Jack Orville Rose Jr"><meta name="producer" content="Produced by Jack Orville Rose Jr">
+<meta name="description" content="Apex Rally Beta: 25 rallies and road maps, 135 vehicles, eleven rivals and a co-driver, rebuilt in up to 4K.">
+<meta name="theme-color" content="#17181a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Apex Rally"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="art/icon.png"><link rel="apple-touch-icon" href="art/icon.png"><link rel="manifest" href="app.webmanifest">
+<!-- speed-first --><script>/* the browser's own Math.hypot is about five times slower than this */(function(){var S=Math.sqrt,O=Math.hypot;Math.hypot=function(a,b,c){var n=arguments.length;return n===2?S(a*a+b*b):n===3?S(a*a+b*b+c*c):O.apply(Math,arguments)}})()</script><!-- /speed-first -->
+<link rel="preload" as="font" type="font/woff2" href="fonts/barlow-condensed-latin-700-normal.woff2" crossorigin>
+<link rel="stylesheet" href="fonts/barlow.css"><link rel="stylesheet" href="apex.css"><link rel="stylesheet" href="beta.css">
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.webgpu.js","three/webgpu":"./vendor/three/build/three.webgpu.js","three/tsl":"./vendor/three/build/three.tsl.js","three/addons/":"./vendor/three/jsm/"}}</script>
-<!-- speed: made by speed/tune.mjs, do not edit by hand -->
-<link rel="modulepreload" href="./vendor/three/build/three.webgpu.js">
-<link rel="modulepreload" href="./vendor/three/build/three.tsl.js">
-<link rel="modulepreload" href="./vendor/three/jsm/tsl/display/BloomNode.js">
-<link rel="modulepreload" href="./vendor/three/jsm/tsl/display/GTAONode.js">
-<link rel="modulepreload" href="./vendor/three/jsm/tsl/display/FXAANode.js">
-<link rel="modulepreload" href="./vendor/three/jsm/objects/SkyMesh.js">
-<link rel="modulepreload" href="./src/data.js">
-<link rel="modulepreload" href="./src/world.js">
-<link rel="modulepreload" href="./src/car.js">
-<link rel="modulepreload" href="./src/models.js">
-<link rel="modulepreload" href="./src/sky.js">
-<link rel="modulepreload" href="./src/realism.js">
-<link rel="modulepreload" href="./src/physics.js">
-<link rel="modulepreload" href="./src/fx.js">
-<link rel="modulepreload" href="./src/audio.js">
-<link rel="modulepreload" href="./src/offline.js">
-<link rel="modulepreload" href="./src/gpu.js">
-<link rel="modulepreload" href="./src/cameras.js">
-<link rel="modulepreload" href="./src/rivals.js">
-<link rel="modulepreload" href="./src/flat2d.js">
-<link rel="modulepreload" href="./src/sprites.js">
-<link rel="modulepreload" href="./src/util.js">
-<link rel="modulepreload" href="./vendor/three/jsm/utils/BufferGeometryUtils.js">
-<link rel="modulepreload" href="./src/coachwork.js">
-<link rel="modulepreload" href="./vendor/three/jsm/loaders/GLTFLoader.js">
-<link rel="modulepreload" href="./src/traffic.js">
-<link rel="modulepreload" href="./src/people.js">
-<link rel="modulepreload" href="./src/scenery.js">
-<link rel="modulepreload" href="./vendor/three/build/three.core.js">
-<link rel="modulepreload" href="./vendor/three/jsm/utils/SkeletonUtils.js">
-<link rel="preload" as="style" href="./fonts/barlow.css">
-<link rel="preload" as="style" href="./apex.css">
-<link rel="preload" as="font" type="font/woff2" href="./fonts/barlow-condensed-latin-700-normal.woff2" crossorigin>
-<link rel="preload" as="font" type="font/woff2" href="./fonts/barlow-latin-400-normal.woff2" crossorigin>
-<link rel="preload" as="font" type="font/woff2" href="./fonts/barlow-condensed-latin-600-normal.woff2" crossorigin>
-<link rel="preload" as="font" type="font/woff2" href="./fonts/barlow-latin-600-normal.woff2" crossorigin>
-<link rel="preload" as="font" type="font/woff2" href="./fonts/DSEG7Classic-Bold.woff2" crossorigin>
-<link rel="prefetch" href="./offline.json" fetchpriority="high">
-<link rel="prefetch" href="./data/wv/index.json" fetchpriority="high">
-<link rel="prefetch" href="./data/oh/index.json" fetchpriority="high">
-<link rel="prefetch" href="./data/ri/index.json">
-<link rel="prefetch" href="./data/vt/index.json">
-<link rel="prefetch" href="./data/sd/index.json">
-<link rel="prefetch" href="./data/wy/index.json">
-<link rel="prefetch" href="./data/hi/index.json">
-<link rel="prefetch" href="./data/de/index.json">
-<link rel="prefetch" href="./data/dc/index.json">
-<link rel="prefetch" href="./data/gl/index.json">
-<link rel="prefetch" href="./data/aq/index.json">
-<link rel="prefetch" href="./data/nh/index.json">
-<link rel="prefetch" href="./data/chs/index.json">
-<link rel="prefetch" href="./data/cln/index.json">
-<link rel="prefetch" href="./data/wvi/index.json">
-<link rel="prefetch" href="./data/chs/charleston.json">
-<style>#boot{transition-duration:.15s!important;transition-delay:0s!important}</style>
-<!-- /speed -->
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="logo" viewBox="-6 0 372 178"><g transform="skewX(-10) translate(26 0)"><path d="M20.0 112.0L52.0 16.0L84.0 112.0M108.8 112.0L108.8 16.0L156.8 16.0L166.4 32.0L166.4 54.4L156.8 70.4L108.8 70.4M245.6 16.0L191.2 16.0L191.2 112.0L245.6 112.0M191.2 64.0L236.0 64.0M270.4 16.0L331.2 112.0M331.2 16.0L270.4 112.0" fill="none" stroke="#17181a" stroke-width="27" stroke-linejoin="miter" stroke-miterlimit="6"/><path d="M20.0 112.0L52.0 16.0L84.0 112.0M108.8 112.0L108.8 16.0L156.8 16.0L166.4 32.0L166.4 54.4L156.8 70.4L108.8 70.4M245.6 16.0L191.2 16.0L191.2 112.0L245.6 112.0M191.2 64.0L236.0 64.0M270.4 16.0L331.2 112.0M331.2 16.0L270.4 112.0" fill="none" stroke="#f4ecd8" stroke-width="17" stroke-linejoin="miter" stroke-miterlimit="6"/>
+<path d="M-26 122C40 122 26 80 78 80" fill="none" stroke="#17181a" stroke-width="22"/><path d="M-26 122C40 122 26 80 78 80" fill="none" stroke="#ff5a1f" stroke-width="13"/><path d="M-22 122C40 122 28 80 74 80" fill="none" stroke="#f4ecd8" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M92 124H338L329 170H83Z" fill="#ff5a1f" stroke="#17181a" stroke-width="5"/><g transform="translate(118 128.5)"><path d="M0.0 37.2L0.0 0.0L18.6 0.0L22.3 6.2L22.3 13.6L18.6 19.8L0.0 19.8M11.8 19.8L23.6 37.2M35.3 37.2L47.7 0.0L60.1 37.2M40.9 25.4L54.6 25.4M71.9 0.0L71.9 37.2L92.4 37.2M104.2 0.0L104.2 37.2L124.6 37.2M136.4 0.0L148.5 19.2L160.6 0.0M148.5 18.6L148.5 37.2" fill="none" stroke="#17181a" stroke-width="7.4" stroke-linejoin="miter" stroke-miterlimit="6"/></g></g></symbol>
+</defs></svg>
 <div id="view"></div>
-<div id="boot"><div><h1>Apex Rally</h1><p id="bootTxt">Starting the engine…</p><div class="bar"><s id="bootBar"></s></div></div></div>
+
+<div id="choose" class="scr"><div class="wrap">
+  <svg class="logo"><use href="#logo"/></svg><span class="stamp">Beta</span>
+  <h2>How should it look?</h2>
+  <div id="chList" role="listbox"></div>
+  <div class="under"><button id="chKeep" class="tick"><i></i><span>Don’t ask again</span></button><p id="chWhy"></p></div>
+</div></div>
+
+<div id="boot" class="scr" hidden><div class="wrap"><svg class="logo"><use href="#logo"/></svg><p id="bootTxt">Unloading the trailer</p><div class="road"><s id="bootBar"></s></div><button id="bootBack" class="plain">Choose another level</button></div></div>
+<div id="title" class="scr" hidden><svg class="logo"><use href="#logo"/></svg><span class="stamp">Beta 0.9</span><p id="titleGo">Press any button</p><p class="by">Produced by Jack Orville Rose Jr</p></div>
 
 <div id="menu" hidden>
-  <header><h1>Apex Rally</h1><p>Generated stages in ten rallies, real roads from eleven maps plus Charleston and Clendenin, 135 cars. Produced by Jack Orville Rose Jr.</p><p id="padHint" class="padhint" hidden>Controller: D-pad or stick to move · A select · B back · LB / RB tabs · Y random stage · Start to drive</p></header>
-  <nav id="tabs"><button data-tab="stage" class="on">Stage</button><button data-tab="champ">Season</button><button data-tab="car">Car</button><button data-tab="opts">Settings</button></nav>
-  <section class="pane" id="tab-stage">
-    <div class="lbl">Mode</div><div class="chips modes" id="modeRow"></div>
-    <div class="lbl">Rally</div><div class="locs" id="locList"></div>
-    <div id="wvBox" hidden>
-      <div class="lbl">County</div>
-      <input id="countyFind" class="find" placeholder="Find a county" aria-label="Find a county" autocomplete="off">
-      <div class="chips counties" id="countyList"></div>
-    </div>
-    <div class="lbl">Special stage</div><div class="stages" id="stageList"></div>
-    <p class="credit" id="wvCredit" hidden>Real roads from OpenStreetMap. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Hills, scenery and traffic are generated.</p>
-    <div class="seed" id="seedRow"><input id="seed" inputmode="numeric" placeholder="Stage code, e.g. 48213" maxlength="9" aria-label="Stage code"><button class="chip" id="randBtn">Random stage</button></div>
-    <div class="lbl">Rivals</div><div class="chips" id="lvlRow"></div>
-    <div class="lbl">Time of day</div><div class="chips" id="todRow"></div>
-  </section>
-  <section class="pane" id="tab-champ" hidden><div id="champBody"></div></section>
-  <section class="pane" id="tab-car" hidden>
-    <div class="lbl">Class</div><div class="chips" id="clsRow"></div>
-    <div class="lbl">Light vehicles</div><div class="chips"><button class="chip" id="liteCars">Light versions: Off</button></div>
-    <p style="color:var(--dim);font-size:13px;margin:6px 0 0">Every car and vehicle in a stripped-down version that loads and draws much faster: the body is one piece per paint and material, bolts, badges and other tiny parts are left out, and the wheels still turn and steer. Best for slower computers. <span id="liteInfo"></span></p>
-    <div class="lbl">Car</div><div class="cars" id="carList"></div>
-    <div class="stats" id="carStats"></div>
-    <p class="credit">Street, Sports, Open-wheel, Kart, Motorbike, Service, Stadium Truck, Farm and Sci-fi cars are free 3D models: Kenney (kenney.nl, CC0 and MIT), Kay Lousberg (KayKit, CC0), Quaternius (CC0), Cesium Milk Truck by Cesium (CC BY 4.0), Car Concept by Eric Chadwick / Darmstadt Graphics Group (CC BY 4.0), Toy Car by Guido Odendahl and Eric Chadwick (CC0), Truck Town meshes by Godot Engine contributors (MIT). <a href="models/CREDITS.txt" target="_blank" rel="noopener">Credits and licences</a>.</p>
-  </section>
-  <section class="pane" id="tab-opts" hidden>
-    <div class="lbl">Mode</div><div class="chips modes" id="modeRow2"></div>
-    <div class="lbl">Time of day</div><div class="chips" id="todRow2"></div>
-    <div class="lbl">Graphics</div><div class="chips" id="qRow"></div>
-    <p style="color:var(--dim);font-size:13px;margin:8px 0 0">Auto picks a tier for your device and keeps the frame rate high by adjusting resolution as you drive. Changing it during a stage rebuilds the scenery and puts you back on the road where you were. High and Ultra add ambient occlusion.</p>
-    <div class="chips" style="margin-top:8px"><button class="chip" id="optBlur">Speed blur</button></div>
-    <div class="lbl">Renderer</div>
-    <div class="chips" id="rendRow"></div>
-    <p id="rendInfo" style="color:var(--dim);font-size:13px;margin:6px 0 0"></p>
-    <p style="color:var(--dim);font-size:13px;margin:4px 0 0">Changing the renderer reloads the page and ends the stage you are driving. Press F while driving to see the frame rate.</p>
-    <div class="lbl">Film look</div>
-    <div class="looks"><button class="chip" id="lookPrev" aria-label="Previous look">◀</button><select id="lookSel" aria-label="Film look"></select><button class="chip" id="lookNext" aria-label="Next look">▶</button></div>
-    <p style="color:var(--dim);font-size:13px;margin:6px 0 0">99 film styles from <a href="https://github.com/lemomo-ai/lemo-opuscar" target="_blank" rel="noopener" style="color:var(--ink)">Lemo-Opuscar</a> by Lemomo (LemoLab), adapted as a live filter (style docs CC BY-NC 4.0, code MIT). Off by default; ◀ ▶ step through them.</p>
-    <div class="lbl">Camera</div>
-    <p style="color:var(--dim);font-size:13px;margin:0 0 8px">Now: <b id="camNow" style="color:var(--ink)"></b>. In a stage, D-pad up and down on a controller (or Y), or V and Shift+V, step through all of them. D-pad left, 0 or Home, holding Y, or holding the CAM button goes straight back to the first view.</p>
-    <div class="chips"><button class="chip" id="firstView">Back to the first view</button></div>
-    <div class="chips" id="camGroups"></div>
-    <div class="chips counties" id="camList" style="margin-top:8px"></div>
-    <div class="lbl">Stage generation</div>
-    <p id="gpuInfo" style="color:var(--dim);font-size:13px;margin:0">Checking for WebGPU…</p>
-    <div class="lbl">Loading and offline</div>
-    <div id="offBox"><p id="offInfo" style="color:var(--dim);font-size:13px;margin:0 0 8px">Checking…</p>
-    <progress id="offBar" hidden style="width:100%;max-width:520px;accent-color:var(--acc)"></progress>
-    <div class="chips"><button class="chip" id="offGet">Download all game data</button><button class="chip" id="offDel" hidden>Remove downloaded data</button></div></div>
-    <div class="lbl">Sound</div>
-    <div class="chips"><button class="chip" id="optSound">Sound on</button><button class="chip" id="optVoice">Co-driver voice</button><button class="chip" id="sndComp">Even out loud and quiet</button><button class="chip" id="sndHidden">Silent when the game is hidden</button><button class="chip" id="optUnits">km/h</button></div>
-    <div class="snd" id="sndMix"></div>
-    <div class="lbl" style="font-size:12px">Engine heard from</div><div class="chips" id="sndCabin"></div>
-    <div class="lbl" style="font-size:12px">Co-driver</div>
-    <div class="chips" id="sndRate"></div>
-    <div class="chips" id="sndNotes" style="margin-top:6px"></div>
-    <div class="looks" style="margin-top:6px"><select id="sndVoiceSel" aria-label="Co-driver voice"></select><button class="chip" id="sndTest">Test sound</button><button class="chip" id="sndReset">Defaults</button></div>
-    <div class="lbl">Driving model</div>
-    <p id="modelInfo" style="color:var(--dim);font-size:13px;margin:0"></p>
-    <p style="color:var(--dim);font-size:13px;margin:8px 0 0">Sound: every category has its own engine, built cylinder by cylinder in its real firing order (inline 3, 4, 5 and 6, flat-4, V6, cross-plane V8, V10, diesels and electric), ringing through its own exhaust. Tyres, stones, snow and wind are all made the same way, live, from what the car is doing.</p>
-    <div class="lbl">Reset</div>
-    <div class="chips"><button class="chip" id="resetAll">Reset all to default</button></div>
-    <p style="color:var(--dim);font-size:13px;margin:6px 0 0">Puts every setting back as it was the first time you opened the game: rally, car, camera, graphics, sound, film look and controls. Best times, ghosts and downloaded stages are kept.</p>
-    <div class="lbl">Controls</div>
-    <div class="keys">
-      <kbd>W / ↑</kbd><span>Throttle</span><kbd>S / ↓</kbd><span>Brake, hold to reverse</span><kbd>A D / ← →</kbd><span>Steer</span>
-      <kbd>Space</kbd><span>Handbrake</span><kbd>V or C / Shift</kbd><span>Next / previous camera (325 views in 3D, including the TV drone; 2D has the same 325 plus 6 flat ones</span><kbd>0 / Home</kbd><span>Back to the first view)</span><kbd>[ ]</kbd><span>Previous / next film style</span><kbd>T</kbd><span>Switch between 3D and 2D</span><kbd>R</kbd><span>Reset to road (+5 s)</span>
-      <kbd>Esc / P</kbd><span>Pause</span><kbd>H</kbd><span>Hide the HUD</span><kbd>F</kbd><span>Show the frame rate</span><kbd>E / Q</kbd><span>Shift up / down (manual gears)</span><kbd>L</kbd><span>Headlights</span><kbd>I</kbd><span>Wipers</span><kbd>J</kbd><span>Change a punctured tyre (stopped)</span><kbd>B (hold)</kbd><span>Look back</span><kbd>K</kbd><span>Cutaway: see the cockpit, boot and engine bay</span><kbd>Controller</kbd><span>Left stick steer · RT accelerate · LT brake / reverse · B handbrake · A / X shift up / down · D-pad up / down next / previous view · D-pad left back to the default view · Y change view, or fit the spare when stopped with a puncture · right stick move camera · click right stick look back · click left stick reset to the road · RB headlights · LB wipers · Menu pause · View hide HUD · D-pad right 2D / 3D</span><kbd>Replays</kbd><span>A pause · LT / RT rewind / forward · D-pad left / right slower / faster · B exit</span><kbd>Photo mode</kbd><span>Left stick move · right stick look · LT / RT down / up · LB / RB roll · X camera mode · Y reset camera · D-pad down cutaway · View show or hide help · B exit</span><kbd>Gamepad menus</kbd><span>D-pad/stick move, A select, B back, LB/RB tabs, Start drive</span>
-    </div>
-    <p style="color:var(--dim);font-size:13px;margin:16px 0 0">Produced by Jack Orville Rose Jr</p>
-  </section>
+  <header><svg class="logo"><use href="#logo"/></svg><nav id="tabs"><button data-tab="stage" class="on">Stage</button><button data-tab="champ">Season</button><button data-tab="car">Car</button><button data-tab="opts">Settings</button></nav></header>
+  <section class="pane" id="tab-stage"><div class="page"><h3>Rally</h3><div class="locs" id="locList"></div></div>
+    <div class="page"><h3 id="stHead">Special stage</h3>
+      <div id="wvBox" hidden><div class="findrow"><button id="ctyPrev" class="arrow" aria-label="Previous"></button><b id="ctyName"></b><button id="ctyNext" class="arrow r" aria-label="Next"></button><input id="countyFind" class="find" placeholder="Find a county" aria-label="Find a county" autocomplete="off" spellcheck="false"></div><div class="chips counties" id="countyList"></div></div>
+      <div class="stages" id="stageList"></div>
+      <div class="seed" id="seedRow"><input id="seed" inputmode="numeric" placeholder="Stage code, e.g. 48213" maxlength="9" aria-label="Stage code" autocomplete="off"><button class="chip" id="randBtn">Random stage</button></div>
+      <div id="stageSet" class="sets"></div>
+      <p class="credit" id="wvCredit" hidden>Real roads from OpenStreetMap. Map data © OpenStreetMap contributors (openstreetmap.org/copyright). Hills, scenery and traffic are generated.</p></div></section>
+  <section class="pane one" id="tab-champ" hidden><div class="page"><div id="champBody"></div></div></section>
+  <section class="pane" id="tab-car" hidden><div class="page"><h3>Class</h3><div class="chips cls" id="clsRow"></div><div id="carSet" class="sets"></div></div><div class="page"><h3 id="clsName">Car</h3><div class="cars" id="carList"></div><div class="stats" id="carStats"></div></div></section>
+  <section class="pane one" id="tab-opts" hidden><nav id="setTabs"></nav><div class="setwrap"><div class="page" id="setList"></div><aside id="setNote"><b></b><p></p></aside></div></section>
   <footer><div id="selInfo"></div><button class="go" id="goBtn">Start stage</button></footer>
 </div>
 
-<div id="gen" hidden><b id="genTxt">Building stage</b><div class="bar"><s id="genBar"></s></div></div>
+<div id="gen" hidden><b id="genTxt">Building stage</b><div class="road"><s id="genBar"></s></div></div>
 
 <div id="hud" hidden>
   <div id="hTop" class="hbox"><div id="hStage"></div><div id="hTime">0:00.00</div><div id="hDelta"></div></div>
@@ -158,46 +57,32 @@
   <svg id="hMini" class="hbox" viewBox="0 0 100 100"><path id="hMiniPath"/><circle id="hMiniG" r="2.6"/><circle id="hMiniC" r="3.4"/></svg>
   <div id="hSpeedo"><div id="hShift" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <svg id="hRpm" viewBox="0 0 120 120"><path d="M24 96 A48 48 0 1 1 96 96" stroke="rgba(255,255,255,.16)"/><path id="hRpmArc" d="M24 96 A48 48 0 1 1 96 96" stroke="#fff" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg>
-    <div id="hSpd">0</div><div id="hUnit">KM/H</div><div id="hGear">1</div>
-  </div>
+    <div id="hSpd">0</div><div id="hUnit">KM/H</div><div id="hGear">1</div></div>
   <div id="hCar" class="hbox"><svg viewBox="0 0 40 64" aria-hidden="true"><rect x="9" y="6" width="22" height="52" rx="7" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2"/><rect id="hT0" x="2" y="10" width="6" height="12" rx="2"/><rect id="hT1" x="32" y="10" width="6" height="12" rx="2"/><rect id="hT2" x="2" y="42" width="6" height="12" rx="2"/><rect id="hT3" x="32" y="42" width="6" height="12" rx="2"/></svg><div><b>TYRES</b><span id="hBrk">Brakes OK</span><span id="hDmg">No damage</span></div></div>
   <div id="hMsg"></div>
-  <div id="hFps" class="hbox" hidden style="position:absolute;right:16px;top:172px;padding:4px 8px;font:600 12px Barlow,sans-serif"></div>
+  <div id="hFps" class="hbox" hidden></div>
   <div id="hHint" class="hbox"></div>
   <div id="hBtns"><button id="hCam" aria-label="Change camera">CAM</button><button id="hPause" aria-label="Pause">II</button></div>
 </div>
 
-<div id="touch" hidden><button id="tL" data-k="left">◀</button><button id="tR" data-k="right">▶</button><button id="tB" data-k="brake">BRAKE</button><button id="tG" data-k="gas">GAS</button><button id="tH" data-k="hb">HAND</button></div>
+<div id="touch" hidden><button id="tL" data-k="left" aria-label="Steer left"><i class="tri l"></i></button><button id="tR" data-k="right" aria-label="Steer right"><i class="tri"></i></button><div id="tS" aria-label="Steer"><i></i></div><button id="tB" data-k="brake">BRAKE</button><button id="tG" data-k="gas">GAS</button><button id="tH" data-k="hb">HAND</button></div>
 
-<div id="pause" class="modal" hidden><div class="card" id="pMain">
-  <h2>Paused</h2><p class="sub" id="pauseSub"></p>
+<div id="pause" class="modal" hidden><div class="card" id="pMain"><h2>Paused</h2><p class="sub" id="pauseSub"></p>
   <div class="btns"><button class="go" id="pResume">Resume</button><button class="ghostbtn" id="pRestart">Restart stage</button><button class="ghostbtn" id="pSettings">Settings</button><button class="ghostbtn" id="pPhoto">Photo mode</button><button class="ghostbtn" id="pMenu">Main menu</button></div>
-  <div class="chips modes" id="pMode" style="margin-top:14px"></div>
-  <div class="chips" style="margin-top:8px"><button class="chip" id="pVoice">Co-driver voice</button><button class="chip" id="pSound">Sound</button></div>
-</div>
+  <div class="sets" id="pSets"></div></div>
 <div id="pSet" hidden><header><h2>Settings</h2><button class="ghostbtn" id="pSetBack">Back to pause</button></header><div id="pSetBody"></div></div></div>
-<div id="results" class="modal" hidden><div class="card">
-  <h2 id="resTitle">Stage complete</h2><p class="sub" id="resStage"></p>
-  <div class="res-time" id="resTime"></div><div class="res-d" id="resDelta"></div>
-  <div class="chips" id="resTabs"></div><div id="resBoard"></div>
-  <div class="rows" id="resRows"></div>
-  <div class="btns two"><button class="go" id="rRetry">Retry</button><button class="ghostbtn" id="rNext">Next stage</button><button class="ghostbtn" id="rReplay">Watch replay</button><button class="ghostbtn" id="rMenu">Menu</button></div>
-</div></div>
-<div id="pin" class="modal" style="display:none"><div class="card" id="pinCard">
-  <h2>APEX <span>RALLY</span></h2><p class="sub">Enter the PIN to play</p>
-  <div id="pinDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-  <div id="pinPad"><button>1</button><button>2</button><button>3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button><button>9</button><button class="k" data-k="clear">Clear</button><button>0</button><button class="k" data-k="back">Delete</button></div>
-  <p id="pinMsg" role="alert"></p>
-</div></div>
+<div id="results" class="modal" hidden><div class="card"><h2 id="resTitle">Stage complete</h2><p class="sub" id="resStage"></p>
+  <div class="res-time" id="resTime"></div><div class="res-d" id="resDelta"></div><div class="chips" id="resTabs"></div><div id="resBoard"></div><div class="rows" id="resRows"></div>
+  <div class="btns two"><button class="go" id="rRetry">Retry</button><button class="ghostbtn" id="rNext">Next stage</button><button class="ghostbtn" id="rReplay">Watch replay</button><button class="ghostbtn" id="rMenu">Menu</button></div></div></div>
+<div id="ask" class="modal" hidden><div class="card"><h2 id="askT"></h2><p class="sub" id="askP"></p><textarea id="askX" spellcheck="false" hidden aria-label="Save code"></textarea><div class="btns two"><button class="go" id="askY">Yes</button><button class="ghostbtn" id="askN">No</button></div></div></div>
+<div id="bind" class="modal" hidden><div class="card wide"><h2 id="bindT">Controller</h2><p class="sub" id="bindP"></p><div id="bindBody"></div><div class="btns two"><button class="go" id="bindDone">Done</button><button class="ghostbtn" id="bindReset">Put back the defaults</button></div></div></div>
+<div id="credits" class="modal" hidden><div class="card wide" id="crBody"></div></div>
 <div id="photoHint" class="hbox" hidden>Photo mode · drag to orbit · scroll or pinch to zoom · Esc to return</div>
-<div id="replayBar" class="hbox" hidden><b>REPLAY</b><span id="replayCam" style="color:var(--dim);font-size:14px">Trackside</span><button class="chip" id="replayExit">Done</button></div>
-
-<script src="src/looks.js"></script>
-<script src="src/extras.js"></script>
-<script src="src/parts.js"></script>
-<script src="src/drone.js"></script>
-<script src="src/rallylife.js"></script>
-<script type="module" src="src/main.js"></script>
+<div id="replayBar" class="hbox" hidden><b>REPLAY</b><span id="replayCam">Trackside</span><button class="chip" id="replayExit">Done</button></div>
+<div id="prompts" aria-hidden="true"></div>
+<div id="turn" hidden>Turn the phone sideways for a wider road</div>
+<noscript><p style="color:#f4ecd8;font:20px Georgia;padding:40px">Apex Rally Beta needs JavaScript to run.</p></noscript>
+<script type="module" src="src/chooser.js"></script>
 <script>
 // opened from the game library: its floating Back button stays out of the way while driving and returns in the menus
 if (parent !== window && location.search.includes('library')) {

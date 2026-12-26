@@ -43,7 +43,7 @@ export const METRES = { wturf: 3.4, wgrass: 2.6, wmoss: 3.1, wneedles: 2.4, wlit
 const one = new Map(); // decoded layers, shared between rallies, a few at a time
 async function layer(name, N) {
   const key = name + N; let L = one.get(key); if (L) { one.delete(key); one.set(key, L); return L; }
-  const [cb, nb] = await Promise.all([loadBitmap(name + '_c.webp'), loadBitmap(name + '_n.webp')]);
+  const dir = N <= 512 ? 's/' : '', [cb, nb] = await Promise.all([loadBitmap(dir + name + '_c.webp'), loadBitmap(dir + name + '_n.webp')]); // the smaller levels download smaller photographs
   const c = pixels(cb, N), n = pixels(nb, N), P = N * N, col = new Uint8Array(P * 4), nor = new Uint8Array(P * 4);
   if (!nb) for (let k = 0; k < P * 4; k += 4) { n[k] = n[k + 1] = 128; n[k + 2] = 220; }
   let r = 0, g = 0, b = 0, nx = 0, ny = 0; for (let k = 0; k < P * 4; k += 4) { r += LIN[c[k]]; g += LIN[c[k + 1]]; b += LIN[c[k + 2]]; nx += n[k]; ny += n[k + 1]; }

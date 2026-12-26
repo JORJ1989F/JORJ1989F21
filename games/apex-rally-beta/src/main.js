@@ -22,46 +22,22 @@ import { Flat2D, VIEWS2D } from './flat2d.js';
 import { CarPicture, LAYER_CAR, LAYER_HIDDEN, LAYER_GHOST, skyLight, flatSkidMaterial } from './sprites.js';
 import { clamp, lerp, hashStr, wrapAngle } from './util.js';
 import { LIGHT } from './region.js';
+import { GROUND } from './surfaces.js';
+import { makeSettings, rowHTML, step, TABS } from './settings.js';
 import { Clouds } from './clouds.js';
 import { evened } from './mason.js';
 
 const $ = id => document.getElementById(id);
 
-// ---------------- PIN lock (asked once per browser session; only a hash of the PIN is kept here) ----------------
-const PIN_HASH = '0503382b1aa2633c44748b18bed4e102e6b9e38f13fd9ef3b979c16891c17a15';
-const pinReady = new Promise(resolve => {
-  const done = () => { $('pin').remove(); resolve(); };
-  done(); return; // Apex Rally is one of the library's free games now: no PIN
-  try { if (sessionStorage.getItem('apexrally.unlocked') === PIN_HASH) { done(); return; } } catch (e) {}
-  let entry = '';
-  const dots = [...$('pinDots').children];
-  const show = () => dots.forEach((d, i) => d.classList.toggle('on', i < entry.length));
-  const check = async () => {
-    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('apexrally:' + entry));
-    const hex = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
-    if (hex === PIN_HASH) { try { sessionStorage.setItem('apexrally.unlocked', PIN_HASH); } catch (e) {} removeEventListener('keydown', onKey, true); done(); return; }
-    entry = ''; show(); $('pinMsg').textContent = 'Wrong PIN. Try again.';
-    const c = $('pinCard'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
-  };
-  const press = k => {
-    if (k === 'clear') entry = ''; else if (k === 'back') entry = entry.slice(0, -1);
-    else if (/^\d$/.test(k) && entry.length < 4) { entry += k; $('pinMsg').textContent = ''; }
-    show(); if (entry.length === 4) check();
-  };
-  $('pinPad').addEventListener('click', e => { const b = e.target.closest('button'); if (b) press(b.dataset.k || b.textContent); });
-  const onKey = e => {
-    if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('back'); else if (e.key === 'Escape') press('clear'); else return;
-    e.preventDefault(); e.stopPropagation();
-  };
-  addEventListener('keydown', onKey, true);
-  $('pinPad').querySelector('button').focus();
-});
-const bootProg = (p, t) => { $('bootBar').style.width = (p * 100) + '%'; if (t) $('bootTxt').textContent = t; };
+const tidy = [];
+const bootProg = (p, t) => { if (!$('bootBar')) return; $('bootBar').style.width = (30 + p * 70) + '%'; if (t) $('bootTxt').textContent = t; };
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem('apexrallybeta.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('apexrallybeta.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
 };
+// the first start copies best times, ghosts and the season over from Apex Rally; the old save is only read
+if (!store.get('moved', false)) { store.set('moved', true); try { for (const k of Object.keys(localStorage)) if (/^apexrally\.(best\.|ghostKeys$|season$)/.test(k)) { const n = 'apexrallybeta.' + k.slice(10); if (localStorage.getItem(n) == null) localStorage.setItem(n, localStorage.getItem(k)); } } catch (e) { /* storage is blocked or full */ } }
 const S = Object.assign({ renderer: 'webgpu', loc: 0, stage: 0, county: 19, seed: null, time: 'auto', car: 0, quality: 'low', voice: false, sound: true, units: 'kmh', level: 'club', blur: true, cam: 0, look: 'off', mode: '3d', v2: 0 }, store.get('settings', {}));
 { const q = new URLSearchParams(location.search); if (q.has('2d')) S.mode = '2d'; else if (q.has('3d')) S.mode = '3d'; } // links can open either mode: ?2d or ?3d
 const is2D = () => S.mode === '2d';
@@ -72,15 +48,16 @@ const isDrawn = () => is2D() && !isFlat();                // one of the 3D views
 const flatView = () => VIEWS2D[S.v2 - CAMS.length] || VIEWS2D[0];
 const camNow = () => isDrawn() ? S.v2 : S.cam;            // which of the shared views is on
 // new defaults (v2): a rally car rather than the motorhome, co-driver voice off, Low graphics. Applied once to saved settings too.
-if ((S.defv || 0) < 2) { S.defv = 2; S.voice = false; S.quality = 'low'; if (CARS[S.car]?.cls === 'rv' || !CARS[S.car]) S.car = 0; store.set('settings', S); }
+if ((S.defv || 0) < 2) { S.defv = 2; S.voice = false; if (CARS[S.car]?.cls === 'rv' || !CARS[S.car]) S.car = 0; store.set('settings', S); }
 // v3: the default stage is the road from the Kanawha River up Hillcrest Drive East in Charleston, WV. Applied once to saved settings too.
 if ((S.defv || 0) < 3) { const i = LOCATIONS.findIndex(l => l.id === 'chs'); if (i >= 0) { S.defv = 3; S.loc = i; S.county = 0; S.stage = 0; S.seed = null; S.countyBy = { ...(S.countyBy || {}), chs: 0 }; store.set('settings', S); } }
 const saveSettings = () => store.set('settings', S);
+S.acc = { shake: 100, flash: 1, hv: false, cv: 'off', txt: 1, hud: 1, still: matchMedia('(prefers-reduced-motion: reduce)').matches, ...(S.acc || {}) }; S.pic = { b: 100, c: 100, s: 100, v: 1, ...(S.pic || {}) };
+S.pad = { map: {}, dz: 10, sens: 100, trig: 4, swap: false, inv: false, rumble: 1, glyph: 'auto', ...(S.pad || {}) }; S.tc = { mode: 'btn', size: 100, op: 70, left: false, ...(S.tc || {}) }; S.keys = S.keys || {}; S.gfxo = S.gfxo || {};
 // film looks (Lemo-Opuscar): off by default, chosen in Settings
 const Looks = window.OpuscarLooks || null;
-function renderLooks() { const sel = $('lookSel'); if (!sel || !Looks) return; if (!sel.options.length) sel.innerHTML = '<option value="off">Off</option>' + Looks.list.map((l) => `<option value="${l.id}">${String(l.num).padStart(2, '0')} · ${l.name}</option>`).join(''); sel.value = Looks.id || 'off'; }
-function useLook(id) { if (!Looks) return; S.look = Looks.set(id) || 'off'; saveSettings(); renderLooks(); }
-if (Looks) { Looks.set(S.look); $('lookSel').addEventListener('change', (e) => useLook(e.target.value)); $('lookPrev').onclick = () => { Looks.step(-1); useLook(Looks.id); }; $('lookNext').onclick = () => { Looks.step(1); useLook(Looks.id); }; }
+function useLook(id) { if (!Looks) return; S.look = Looks.set(id) || 'off'; saveSettings(); }
+if (Looks) Looks.set(S.look);
 const isTouch = matchMedia('(pointer:coarse)').matches;
 const timeId = () => S.time !== 'auto' && TIMES[S.time] ? S.time : LOCATIONS[S.loc].time;
 // on "Rally default" each rally has a light of its own (region.js); picked by hand, the hour is the one picked
@@ -116,6 +93,8 @@ const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: '
 renderer.toneMapping = THREE.AgXToneMapping; // one filmic curve for the whole game: it holds colour in a bright sky and detail in deep shade
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 $('view').appendChild(renderer.domElement);
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); lostGfx(); }); renderer.onDeviceLost = () => lostGfx();
+function lostGfx() { if (lostGfx.on) return; lostGfx.on = true; try { saveSettings(); store.set('starting', 1); store.set('noask', false); } catch (e) { /* blocked */ } ask('The graphics stopped', 'The graphics chip gave up this page. Your best times, season and settings are saved. Start again on a lighter level?', 'Start again', '', () => location.reload(), { safe: false }); }
 const scene = new THREE.Scene();
 const drone = window.RallyDrone ? window.RallyDrone.create(THREE) : null; // the TV drone that follows the car
 // the low-sun dazzle belongs to a sun you can see: when a hill stands between it and the camera, it fades away
@@ -132,7 +111,7 @@ const DRESSED = { 0xa0583a: ['cliff', 5], 0xb86a44: ['cliff', 5], 0x8a4a30: ['cl
 window.RallyLifeDress = (c, rough) => {
   if (c === 0x3c4a52 && rough < 0.1) { const m = new THREE.MeshStandardNodeMaterial({ color: 0x24343a, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.82, envMapIntensity: 1.3 }), w = positionWorld.xz, t = time; const r = vec3(sin(w.x.mul(3.1).add(w.y.mul(1.7)).add(t.mul(2.2))).add(sin(w.x.mul(-5.3).add(w.y.mul(7.1)).add(t.mul(3.1)))).mul(0.05), 1, sin(w.y.mul(3.7).sub(w.x.mul(2.3)).add(t.mul(2.6))).add(sin(w.y.mul(8.9).add(w.x.mul(4.1)).sub(t.mul(2.9)))).mul(0.05)); m.normalNode = normalize(cameraViewMatrix.mul(vec4(normalize(r), 0)).xyz); return m; }
   const d = DRESSED[c] || (rough > 0.97 ? ['wgravel', 2.2] : null); if (!d || !DRESS[d[0]]) return null; const T = DRESS[d[0]], p = positionWorld, n = normalWorld.abs(), k = smoothstep(0.45, 0.7, n.y), side = texture(T, vec2(p.x.add(p.z), p.y).div(d[1])).rgb, top = texture(T, p.xz.div(d[1])).rgb;
-  const m = new THREE.MeshStandardNodeMaterial({ roughness: rough, metalness: 0, envMapIntensity: 0.5 }), C = new THREE.Color(c), base = mix(side, top, k).mul(1.95).mul(vec3(C.r, C.g, C.b)); m.colorNode = vec4(base, 1); m.emissiveNode = base.mul(world.fillNode()); return m;
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: rough, metalness: 0, envMapIntensity: 0.5 }), C = new THREE.Color(c).lerp(new THREE.Color(0x5a5548), c === 0x3e6a26 || c === 0x4a7a2c ? 0.35 : 0), base = mix(side, top, k).mul(1.95).mul(vec3(C.r, C.g, C.b)); m.colorNode = vec4(base, 1); m.emissiveNode = base.mul(world.fillNode()); return m;
 };
 let life = null, lifeRoad = null, lifeX = null; // birds, animals, marshals, the media helicopter and more, from rallylife.js
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.15, 16000);
@@ -150,16 +129,16 @@ const viewCam = () => isFlat() ? flat.cam : camera;
 const gpuName = (() => { try { const g = document.createElement('canvas').getContext('webgl2'), d = g && g.getExtension('WEBGL_debug_renderer_info'); return d ? String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ''; } catch (e) { return ''; } })();
 const weakGPU = /Intel/i.test(gpuName) && !/Arc|Iris\(R\) Xe|Iris Xe/i.test(gpuName) || /Mali|Adreno [1-5]|PowerVR/i.test(gpuName);
 if (weakGPU && S.liteCars === undefined) { S.liteCars = true; store.set('settings', S); } // light versions of the vehicles, on those chips
-if (weakGPU && !S.weakSet) { S.weakSet = 1; if (S.quality === 'low' || S.quality === 'auto' || S.quality === 'medium') S.quality = 'lowest'; store.set('settings', S); }
-const autoQ = () => weakGPU ? 'lowest' : isTouch ? 'low' : 'medium';
+const autoQ = () => S.autoAt && QUALITY[S.autoAt] ? S.autoAt : weakGPU || isTouch ? 'low' : 'medium';
 let qKey = S.quality === 'auto' ? autoQ() : (QUALITY[S.quality] ? S.quality : 'low');
-let Q = { ...QUALITY[qKey] };
+const makeQ = k => ({ ...QUALITY[k], ...(weakGPU && k === 'low' && !S.gfxo.px ? { px: 0.92 } : {}), ...S.gfxo });
+let Q = makeQ(qKey);
 // each level has a budget of pixels; 4K Ultra draws 3840 x 2160 whatever the screen
 const prFor = q => { const want = Math.sqrt(q.px * 1e6 / Math.max(1, innerWidth * innerHeight)); return clamp(q.px > 8 ? want : Math.min(want, devicePixelRatio || 1), 0.4, 4); };
 let prMax = prFor(Q), pr = prMax;
 
 // post-processing graph in TSL: scene (+normals) -> ambient occlusion -> bloom fed by a firefly filter -> grade -> tone map -> FXAA
-const texelU = uniform(new THREE.Vector2(1 / 1280, 1 / 720)), satU = uniform(1.08), vigU = uniform(0.32), tintU = uniform(new THREE.Color(1, 1, 1)), conU = uniform(1.16), userU = uniform(new THREE.Vector3(1, 1, 1));
+const texelU = uniform(new THREE.Vector2(1 / 1280, 1 / 720)), satU = uniform(1.08), vigU = uniform(0.32), tintU = uniform(new THREE.Color(1, 1, 1)), conU = uniform(1.16), userU = uniform(new THREE.Vector3(1, 1, 1)), cvU = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(v => uniform(new THREE.Vector3(...v)));
 let pipeline = null, bloomNode = null; const blurU = uniform(0);
 function clean(tex) {
   // isolated super-bright pixels (sun glints, specular sparkles) would bloom into squares: pull them down to their neighbours
@@ -191,13 +170,13 @@ function makePipeline() {
     const near = float(1).sub(smoothstep(160, 420, scenePass.getViewZNode().negate()));
     c = c.mul(mix(float(1), aoPass.getTextureNode().sample(screenUV).r, near.mul(0.85)));
   }
-  if (Q.bloom) { bloomNode = bloom(clean(col), 0.16, 0.5, bloomThreshold()); c = c.add(bloomNode.rgb); } else bloomNode = null;
+  if (Q.bloom) { bloomNode = bloom(clean(col), 0.16 * (Q.bloomK ?? 1), 0.5, bloomThreshold()); c = c.add(bloomNode.rgb); } else bloomNode = null;
   c = c.mul(tintU);
   const d = screenUV.sub(0.5);
   c = c.mul(float(1).sub(dot(d, d).mul(2.2).mul(vigU)));
   let out = renderOutput(vec4(c, 1));
   { // the grade, on the finished picture: contrast about middle grey, colour, then the player's own brightness, contrast and colour
-    let g = out.rgb; const l0 = luminance(g); g = mix(vec3(l0), g, satU.mul(userU.z)); g = g.sub(0.46).mul(conU.mul(userU.y)).add(0.46); g = max(g, vec3(0)).pow(vec3(userU.x)); out = vec4(g, 1); }
+    let g = out.rgb; const l0 = luminance(g); g = mix(vec3(l0), g, satU.mul(userU.z)); g = g.sub(0.46).mul(conU.mul(userU.y)).add(0.46); g = max(g, vec3(0)).pow(vec3(userU.x)); g = vec3(dot(g, cvU[0]), dot(g, cvU[1]), dot(g, cvU[2])); out = vec4(g.clamp(0, 1), 1); }
   if (Q.fxaa) out = fxaa(out);
   pipeline = new THREE.RenderPipeline(renderer);
   pipeline.outputColorTransform = false;
@@ -285,14 +264,15 @@ function applyAtmosphere() {
   envRT = pmrem.fromScene(envScene, 0.04, 1, 3000);
   scene.environment = envRT.texture;
   scene.environmentIntensity = (TOD_ENV[tk] ?? 0.5) * 0.85 * (loc.overcast ? 0.45 : 1) // under cloud the light comes from the hemisphere light: a bright grey sky mirrored in the ground washed every colour out
-     * (loc.surface === 'snow' && tk !== 'night' ? 0.8 : 1);
+     * (loc.surface === 'snow' && tk !== 'night' ? 0.8 : 1) * (Q.refl ?? 1);
   if (bloomNode) bloomNode.threshold.value = bloomThreshold();
   scene.background = null;
   const tint = { morning: [1.02, 1, 0.97], noon: [1, 1, 1], sunset: [1.05, 0.99, 0.92], night: [0.9, 0.97, 1.1] }[tk];
   tintU.value.setRGB(...tint);
-  satU.value = own ? plan.sat * 1.12 : loc.overcast ? 1.12 : 1.2;
+  satU.value = own ? plan.sat * 0.98 : loc.overcast ? 1.02 : 1.08;
   lightInfo.sun.copy(sun.color).multiplyScalar(sun.intensity * (clear ? 0.25 : 0.32) * Math.max(0, lightDir.y + 0.15));
   lightInfo.amb.copy(hemi.color).multiplyScalar(hemi.intensity * 0.6);
+  rimC.value.copy(hemi.color).lerp(sun.color, 0.3).multiplyScalar(tk === 'night' ? 0.35 : 1 / Math.max(0.6, T.exp)); applyWeather();
   particles.light.value.copy(lightInfo.sun).multiplyScalar(1.6).add(lightInfo.amb).addScalar(nightLevel * 0.05);
   snowfall.light.value.copy(lightInfo.amb).multiplyScalar(2).add(lightInfo.sun).addScalar(0.15);
   rain.light.value.copy(lightInfo.amb).multiplyScalar(1.4).add(lightInfo.sun).addScalar(0.08);
@@ -366,16 +346,19 @@ async function spawnCar() {
     l.target.position.set(x * 0.6, k === 2 ? -1.6 : -1.2, d.frontZ + 30);
     carMesh.root.add(l, l.target);
   });
-  updateHeadlights(); cutOn = false; setStuds(); mudSetup(); try { liteLabel(); } catch (e) { /* the menu isn't built yet */ }
+  updateHeadlights(); cutOn = false; setStuds(); mudSetup();
   if (world.T) placeAtStart();
 }
 // mud (or slush) that builds up on the bodywork over a stage: the paint fades towards the colour of the road
+// a soft edge of sky light round the player's car, so it stands clear of whatever is behind it; "High visibility" turns it up
+const rimU = uniform(0.22), rimC = uniform(new THREE.Color(1, 1, 1));
+const rimNode = m => { const v = normalize(cameraPosition.sub(positionWorld)), f = float(1).sub(max(dot(normalWorld, v), 0)); return vec3(m.emissive.r, m.emissive.g, m.emissive.b).mul(m.emissiveIntensity ?? 1).add(rimC.mul(f.mul(f).mul(f).mul(normalWorld.y.mul(0.35).add(0.65))).mul(rimU)); };
 let mud = { level: 0, mats: [] };
 function mudSetup() {
   mud = { level: 0, mats: [] }; const seen = new Set();
   carMesh.root.traverse((o) => { const m = o.material; if (!o.isMesh || !m || Array.isArray(m) || seen.has(m) || !m.color) return; seen.add(m);
     if (m.transparent || m.userData.clean || m === carMesh.headMat || m === carMesh.tailMat || (m.emissiveIntensity > 0.3) || (m.metalness > 0.8 && m.roughness < 0.25)) return; // not the glass, lights or chrome
-    o.material = m.clone(); seen.add(o.material); mud.mats.push({ m: o.material, base: o.material.color.clone() }); });
+    o.material = m.clone(); o.material.emissiveNode = rimNode(m); seen.add(o.material); mud.mats.push({ m: o.material, base: o.material.color.clone() }); });
 }
 const _mudC = new THREE.Color();
 function mudTick(dt) {
@@ -473,9 +456,6 @@ async function loadStage() {
   loc = seasonLoc(loc);
   await world.build({ loc, seed: stageSeed(), quality: Q, route }, (p, t) => { $('genBar').style.width = (p * 100) + '%'; $('genTxt').textContent = t; if (!booted) bootProg(0.25 + p * 0.7, t); });
   if (pending) { pending = false; building = false; return loadStage(); }
-  $('gpuInfo').textContent = world.gpu && world.gpu.ok
-    ? `WebGPU compute is on (${world.gpu.name}). Last terrain build: ${Math.round(world.terrainMs)} ms on the GPU.`
-    : `WebGPU isn't available in this browser, so stages are built in JavaScript (last terrain build: ${Math.round(world.terrainMs)} ms).`;
   // put the car on the new start line before anything simulates again; physics stays frozen until then
   skids.clear(); particles.clear();
   world.setArt(artNow()); stageGround = groundKey();
@@ -485,7 +465,8 @@ async function loadStage() {
   rig.init = false; flat.reset(); carMesh.root.visible = true;
   // settings changes held back during the last stage happen now, behind the loading screen
   if (pendingStep) { pendingStep = false; stepDown(); }
-  if (slowStage && pr > 0.7) { pr = Math.max(0.7, +(pr - 0.1).toFixed(2)); applyPR(); } else if (!slowStage && goodSecs >= 20 && pr < prMax) { pr = Math.min(prMax, +(pr + 0.1).toFixed(2)); applyPR(); } goodSecs = 0; sinceRes = 99; slowStage = false;
+  if (S.quality === 'auto' && state !== 'boot') { const L = ['low', 'medium', 'high', 'ultra'], i = L.indexOf(qKey); if (!slowStage && goodSecs >= 45 && pr >= prMax - 0.01 && i >= 0 && i < (isTouch || weakGPU ? 1 : 2) && S.autoTop !== qKey) { S.autoAt = L[i + 1]; autoNext = true; } else if (slowStage && pr <= 0.75 * prMax && i > 0) { S.autoAt = S.autoTop = L[i - 1]; autoNext = true; } }
+  if (S.autoRes !== false) if (slowStage && pr > 0.7) { pr = Math.max(0.7, +(pr - 0.1).toFixed(2)); applyPR(); } else if (!slowStage && goodSecs >= 20 && pr < prMax) { pr = Math.min(prMax, +(pr + 0.1).toFixed(2)); applyPR(); } goodSecs = 0; sinceRes = 99; slowStage = false;
   // the drone and the people, animals and props along the road are compiled now too, so nothing stalls when they first appear
   if (window.RallyLife && !life) { life = window.RallyLife.create(THREE, scene); window.__apexLife = life; }
   if (life) { const p = camera.position, d = _v1.set(0, 0, -6).applyQuaternion(camera.quaternion); life.warm(p.x + d.x, p.y + d.y, p.z + d.z); }
@@ -495,7 +476,7 @@ async function loadStage() {
   building = false;
   if (pending) { pending = false; return loadStage(); }
   $('gen').hidden = true; $('goBtn').disabled = false;
-  renderSelInfo();
+  renderSelInfo(); if (autoNext) { autoNext = false; if (state === 'menu') refreshQ(true); }
 }
 
 // ---------------- input ----------------
@@ -511,41 +492,37 @@ const input = {
     for (const p of pads) {
       if (!p || !p.connected) continue;
       const pressed = i => p.buttons[i]?.pressed && !this.gpPrev[i], released = i => !p.buttons[i]?.pressed && this.gpPrev[i];
-      if (!padSeen) { padSeen = true; $('padHint').hidden = false; }
+      if (!padSeen) { padSeen = true; }
       const btn = i => !!p.buttons[i]?.pressed, dz = (v, d = 0.15) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
-      const ui = padUI();
+      if (p.buttons.some(b => b.pressed) || p.axes.some(a => Math.abs(a) > 0.5)) { padId = p.id; useDev('pad'); }
+      const ui = padUI(), M = padMap(), DZ = S.pad.dz / 100, ST = S.pad.swap ? [2, 3, 0, 1] : [0, 1, 2, 3], act = n => pressed(M[n]), val = n => p.buttons[M[n]]?.value || 0;
       this.camX = 0; this.camY = 0; this.lookBack = false;
-      if (state === 'replay' && !paused) padReplay(p, pressed, dt);
+      if (bindOn) padBind(p, pressed);
+      else if (state === 'replay' && !paused) padReplay(p, pressed, dt);
       else if (photo) padPhoto(p, pressed, dt, dz);
       else if (ui) padMenu(p, ui, pressed, dt);
       else {
-        // driving, laid out like EA SPORTS WRC
-        const ax = p.axes[0] || 0; gs = Math.abs(ax) > 0.1 ? -Math.sign(ax) * (Math.abs(ax) - 0.1) / 0.9 : 0;
-        gt = p.buttons[7]?.value || 0; gb = p.buttons[6]?.value || 0;
-        if (gt < 0.04) gt = 0; if (gb < 0.04) gb = 0; // resting triggers on some pads report a little pressure
-        if (btn(1)) hb = true;                                   // B: handbrake
-        if (pressed(0)) shiftGear(1); if (pressed(2)) shiftGear(-1); // A / X: shift up / down
-        // Y: change view (hold it to go back to the first view); stopped with a puncture, it fits the spare instead
-        if (pressed(3)) { if (veh && veh.flatTyre && state === 'race' && Math.abs(veh.speed) < 2) changeTyre(); else onKey('KeyC'); }
-        if (btn(3)) { this.yT = (this.yT || 0) + dt; if (this.yT > 0.7 && !this.yDone) { this.yDone = true; firstView(); } } else { this.yT = 0; this.yDone = false; }
-        this.camX = dz(p.axes[2] || 0); this.camY = dz(p.axes[3] || 0); // right stick: move the camera
-        this.lookBack = btn(11);                                 // click right stick: look back
-        if (pressed(5)) onKey('KeyL');                           // RB: headlights
-        if (pressed(4)) onKey('KeyI');                           // LB: wipers
-        if (pressed(12)) stepCam(1);                             // D-pad up: next view
-        if (pressed(13)) stepCam(-1);                            // D-pad down: previous view
-        if (pressed(14)) firstView();                            // D-pad left: back to the default view
-        if (pressed(10)) onKey('KeyR');                          // click left stick: reset to the road
-        if (pressed(9)) onKey('Escape');                         // Menu: pause
-        if (pressed(8)) onKey('KeyH');                           // View: show or hide the HUD
-        if (pressed(15)) onKey('KeyT');                          // D-pad right: 2D / 3D
+        // driving, laid out as the original has it; every button can be moved in Settings, Controls
+        const ax = p.axes[ST[0]] || 0, m = Math.abs(ax) > DZ ? (Math.abs(ax) - DZ) / (1 - DZ) : 0; gs = -Math.sign(ax) * Math.pow(m, 100 / S.pad.sens);
+        gt = val('gas'); gb = val('brake'); const tz = S.pad.trig / 100;
+        if (gt < tz) gt = 0; if (gb < tz) gb = 0; // resting triggers on some pads report a little pressure
+        if (btn(M.hb)) hb = true;
+        if (act('up')) shiftGear(1); if (act('down')) shiftGear(-1);
+        // change view (hold it to go back to the first view); stopped with a puncture, it fits the spare instead
+        if (act('view')) { if (veh && veh.flatTyre && state === 'race' && Math.abs(veh.speed) < 2) changeTyre(); else onKey('KeyC'); }
+        if (btn(M.view)) { this.yT = (this.yT || 0) + dt; if (this.yT > 0.7 && !this.yDone) { this.yDone = true; firstView(); } } else { this.yT = 0; this.yDone = false; }
+        this.camX = dz(p.axes[ST[2]] || 0); this.camY = dz(p.axes[ST[3]] || 0) * (S.pad.inv ? -1 : 1);
+        this.lookBack = btn(M.back);
+        for (const [n, c] of [['lights', 'KeyL'], ['wipe', 'KeyI'], ['reset', 'KeyR'], ['pause', 'Escape'], ['hud', 'KeyH'], ['mode', 'KeyT']]) if (act(n)) onKey(c);
+        if (act('next')) stepCam(1); if (act('prev')) stepCam(-1); if (act('first')) firstView();
         if (Math.abs(gs) > 0.01 || gt > 0.02 || gb > 0.02) this.analog = true;
       }
       this.gpPrev = p.buttons.map(b => b.pressed);
       break;
     }
+    if (t.slide) { gs = t.slide; this.analog = true; }
     const digital = (left ? 1 : 0) - (right ? 1 : 0);
-    if (digital !== 0) this.analog = false;
+    if (digital !== 0) this.analog = false; else if (this.analog && !ga && !gs && !pads.length && !t.slide) gs = 0;
     if (this.analog) this.steer += (gs - this.steer) * Math.min(1, dt * 20);
     else {
       const target = digital, rate = target === 0 ? 7 : (Math.sign(target) !== Math.sign(this.steer) ? 9 : 4.2);
@@ -558,108 +535,156 @@ const input = {
   },
 };
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || (e.target.tagName === 'SELECT' && e.code !== 'Escape' && (paused || state === 'menu'))) return;
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
-  if (!e.repeat) onKey(e.code);
-  input.keys.add(e.code);
+  useDev('kbd'); const code = S.keys[e.code] || e.code, root = padUI();
+  if (bindOn) { e.preventDefault(); keyBind(e.code); return; }
+  if (/INPUT|TEXTAREA/.test(e.target.tagName) && !['Escape', 'Enter', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) return;
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
+  if (root && !photo) { if (menuKey(root, e.code, e.repeat)) { e.preventDefault(); return; } }
+  if (!e.repeat) onKey(code);
+  input.keys.add(code);
 });
-addEventListener('keyup', e => input.keys.delete(e.code));
+addEventListener('keyup', e => { input.keys.delete(S.keys[e.code] || e.code); input.keys.delete(e.code); });
 addEventListener('blur', () => input.keys.clear());
 for (const b of document.querySelectorAll('#touch button')) {
   const k = b.dataset.k;
-  const on = e => { e.preventDefault(); input.touch[k] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (x) {} };
+  const on = e => { e.preventDefault(); useDev('touch'); input.touch[k] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (x) {} };
   const off = e => { input.touch[k] = false; b.classList.remove('on'); };
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
 }
 
-// ---------------- controller in the menus: D-pad or stick to move, A select, B back, LB/RB tabs, Start go ----------------
+{ // the slider: as gentle as a stick
+  const el = $('tS'), nub = el.firstElementChild, mv = e => { const r = el.getBoundingClientRect(); let v = clamp((e.clientX - r.left - r.width / 2) / (r.width * 0.34), -1, 1); if (S.tc.left) v = v; input.touch.slide = -Math.sign(v) * Math.pow(Math.abs(v), 1.3) || 0; nub.style.transform = `translateX(${v * r.width * 0.33}px)`; };
+  el.addEventListener('pointerdown', e => { e.preventDefault(); useDev('touch'); try { el.setPointerCapture(e.pointerId); } catch (x) {} mv(e); }); el.addEventListener('pointermove', e => { if (e.buttons) mv(e); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => { input.touch.slide = 0; nub.style.transform = ''; });
+}
+// ---------------- who holds what: the prompts follow the last thing that was touched ----------------
+const PADMAP = { gas: 7, brake: 6, hb: 1, up: 0, down: 2, view: 3, next: 12, prev: 13, first: 14, lights: 5, wipe: 4, back: 11, reset: 10, pause: 9, hud: 8, mode: 15 };
+const PADNAMES = { gas: 'Throttle', brake: 'Brake, reverse', hb: 'Handbrake', up: 'Shift up', down: 'Shift down', view: 'Change view, fit the spare', next: 'Next view', prev: 'Previous view', first: 'First view', lights: 'Headlights', wipe: 'Wipers', back: 'Look back', reset: 'Reset to the road', pause: 'Pause', hud: 'Show or hide the readouts', mode: '2D or 3D' };
+const padMap = () => ({ ...PADMAP, ...S.pad.map });
+let dev = isTouch ? 'touch' : 'mouse', padId = '';
+function useDev(d) { if (d === dev) return; dev = d; document.body.classList.toggle('touch', d === 'touch'); const driving = ['race', 'countdown', 'finished'].includes(state); $('touch').hidden = !(d === 'touch' && driving && !$('hud').hidden); if (d !== 'mouse' && d !== 'touch' && padUI() && !padFocus) padSetFocus(padStart(padUI())); }
+addEventListener('pointerdown', e => useDev(e.pointerType === 'mouse' ? 'mouse' : 'touch'), true); addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) useDev('mouse'); });
+document.body.classList.toggle('touch', dev === 'touch');
+const brand = () => S.pad.glyph !== 'auto' ? S.pad.glyph : /054c|dualsense|dualshock|playstation|wireless controller/i.test(padId) ? 'ps' : /057e|nintendo|joy-con|pro controller/i.test(padId) ? 'nin' : 'xbox';
+const SHAPE = { 0: '<path d="M2 2L13 13M13 2L2 13"/>', 1: '<circle cx="7.5" cy="7.5" r="5.8"/>', 2: '<path d="M2.2 2.2H12.8V12.8H2.2Z"/>', 3: '<path d="M7.5 1.8L13.6 12.6H1.4Z"/>' }, ARR = { 12: 'M7.5 2L13 9H2Z', 13: 'M7.5 13L2 6H13Z', 14: 'M2 7.5L9 2V13Z', 15: 'M13 7.5L6 13V2Z' };
+const NAMES = { xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS'], ps: ['', '', '', '', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3'], nin: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+', 'LS', 'RS'] };
+function glyph(i) { const b = brand(); if (ARR[i]) return `<i><svg viewBox="0 0 15 15" style="fill:currentColor;stroke:none"><path d="${ARR[i]}"/></svg></i>`; if (i < 4) return `<i class="o">${b === 'ps' ? `<svg viewBox="0 0 15 15">${SHAPE[i]}</svg>` : NAMES[b][i]}</i>`; return `<i>${NAMES[b][i] || i}</i>`; }
+const capOf = c => { const k = Object.keys(S.keys).find(x => S.keys[x] === c) || c; return k.replace(/^Key|^Digit/, '').replace('ArrowUp', '↑').replace('ArrowDown', '↓').replace('ArrowLeft', '←').replace('ArrowRight', '→').replace('Escape', 'Esc').replace('ShiftLeft', 'Shift').replace('BracketLeft', '[').replace('BracketRight', ']'); }, cap = c => `<i>${capOf(c)}</i>`;
+let promptKey = '';
+function prompts() {
+  const r = photo ? 'photo' : padUI()?.id || (state === 'replay' ? 'replay' : ''), k = [r, dev, brand(), pauseSet, champTab(), $('menu').hidden].join(); if (k === promptKey) return; promptKey = k; const P = dev === 'pad', row = (a, t) => `<span>${a}${t}</span>`; let h = '';
+  if (dev === 'touch' || r === 'title' || !r) h = '';
+  else if (r === 'photo') h = P ? row(glyph(2), 'Free camera') + row(glyph(3), 'Reset') + row(glyph(1), 'Back') : row(cap('Escape'), 'Back');
+  else if (r === 'replay') h = P ? row(glyph(0), 'Pause') + row(glyph(6) + glyph(7), 'Rewind, forward') + row(glyph(1), 'Done') : row(cap('Escape'), 'Done');
+  else { h = row(P ? glyph(0) : cap('Enter'), 'Select') + (r === 'menu' ? row(P ? glyph(4) + glyph(5) : cap('KeyQ') + cap('KeyE'), 'Pages') + row(P ? glyph(9) : cap('KeyF').replace('>F<', '>G<'), champTab() ? 'Drive' : 'Start') : row(P ? glyph(1) : cap('Escape'), r === 'pause' && !pauseSet ? 'Resume' : 'Back')); if (dev === 'mouse') h = ''; }
+  $('prompts').innerHTML = h;
+}
+setInterval(prompts, 120);
+function rumble(k, ms = 120) { if (!S.pad.rumble || dev !== 'pad') return; try { const p = [...navigator.getGamepads()].find(x => x && x.connected); p?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: clamp(k, 0, 1) * S.pad.rumble, weakMagnitude: clamp(k * 0.7, 0, 1) * S.pad.rumble }); } catch (e) { /* no motors */ } }
+addEventListener('gamepaddisconnected', () => { if (dev !== 'pad') return; useDev(isTouch ? 'touch' : 'kbd'); if (['race', 'countdown'].includes(state) && !paused) { setPaused(true); $('pauseSub').textContent = 'The controller is gone. Plug it back in, or carry on with the keyboard.'; } });
+
+// ---------------- moving round the menus: controller, arrow keys and mouse share one focus ----------------
 let padSeen = false, padFocus = null;
 const padNav = { dir: null, t: 0 };
 function padUI() {
-  if (!$('results').hidden) return $('results');
-  if (!$('pause').hidden) return $('pause');
+  for (const id of ['ask', 'bind', 'credits', 'title', 'results', 'pause']) if (!$(id).hidden) return $(id);
   if (state === 'menu' && !$('menu').hidden) return $('menu');
   return null;
 }
-function padItems(root) {
-  return [...root.querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent !== null && b.getClientRects().length);
-}
-function padSetFocus(el) {
+function padItems(root) { return [...root.querySelectorAll('button, input, textarea')].filter(b => !b.disabled && b.offsetParent !== null && b.getClientRects().length); }
+function padSetFocus(el, quiet) {
   if (padFocus && padFocus !== el) padFocus.classList.remove('padf');
   padFocus = el; if (!el) return;
-  el.classList.add('padf'); el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  el.classList.add('padf'); if (!quiet) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } note(el);
 }
-// a controller always starts at the top of whatever is open, with its list scrolled back up,
-// and moves down from there
-function padTop(box) {
-  const pane = box.querySelector('.pane:not([hidden])') || box;
-  pane.scrollTop = 0;
-  const items = padItems(pane).filter(b => !b.closest('#tabs'));
-  items.sort((a, b) => { const r = a.getBoundingClientRect(), q = b.getBoundingClientRect(); return (r.top - q.top) || (r.left - q.left); });
-  return items[0] || null;
-}
-function padStart(root) {
-  if (root.id === 'menu') return padTop($('menu')) || $('goBtn');
-  if (pauseSet) return padTop($('pSet')) || $('pSetBack');
-  const items = padItems(root);
-  items.sort((a, b) => { const r = a.getBoundingClientRect(), q = b.getBoundingClientRect(); return (r.top - q.top) || (r.left - q.left); });
-  return items[0];
-}
+const byPlace = (a, b) => { const r = a.getBoundingClientRect(), q = b.getBoundingClientRect(); return (r.top - q.top) || (r.left - q.left); };
+function padTop(box) { const pane = box.querySelector('.pane:not([hidden])') || box; for (const p of pane.querySelectorAll('.page')) p.scrollTop = 0; const on = pane.querySelector('.loc.on, .car.on, .set'); return on && on.offsetParent ? on : padItems(pane).filter(b => !b.closest('#tabs, #setTabs')).sort(byPlace)[0] || null; }
+function padStart(root) { if (root.id === 'menu') return padTop($('menu')) || $('goBtn'); if (root.id === 'pause' && pauseSet) return padTop($('pSet')) || $('pSetBack'); return root.querySelector('.go') || padItems(root).sort(byPlace)[0]; }
 function padMove(root, dx, dy) {
   const items = padItems(root);
   if (!padFocus || !root.contains(padFocus) || padFocus.offsetParent === null) { padSetFocus(padStart(root)); return; }
-  const a = padFocus.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
-  let best = null, bs = Infinity;
+  if (dx && padFocus.classList.contains('set') && !padFocus.classList.contains('act')) { change(padFocus, dx); return; }
+  const a = padFocus.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, bs = Infinity;
   for (const b of items) {
     if (b === padFocus) continue;
-    const r = b.getBoundingClientRect(), bx = r.left + r.width / 2, by = r.top + r.height / 2;
-    const along = (bx - ax) * dx + (by - ay) * dy, across = Math.abs((bx - ax) * dy - (by - ay) * dx);
-    if (along < 6) continue;
-    const sc = along + across * 2.4;
+    const r = b.getBoundingClientRect(), bx = r.left + r.width / 2, by = r.top + r.height / 2, gapA = dx ? (dx > 0 ? r.left - a.right : a.left - r.right) : (dy > 0 ? r.top - a.bottom : a.top - r.bottom);
+    if (gapA < -6) continue; const over = dx ? Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top) : Math.min(a.right, r.right) - Math.max(a.left, r.left), across = over > 2 ? 0 : dx ? Math.abs(by - ay) : Math.abs(bx - ax);
+    const sc = Math.max(0, gapA) + across * 2.6 + (dx ? Math.abs(by - ay) : Math.abs(bx - ax)) * 0.15 + (b.closest('.page') === padFocus.closest('.page') ? 0 : 60);
     if (sc < bs) { bs = sc; best = b; }
   }
   if (best) padSetFocus(best);
 }
-function padTab(step) {
-  const tabs = [...$('tabs').children], i = tabs.findIndex(t => t.classList.contains('on'));
-  const t = tabs[(i + step + tabs.length) % tabs.length]; t.click();
+function padTab(d) {
+  if (pauseSet || (!$('tab-opts').hidden && $('menu').contains($('tab-opts')) && padFocus && padFocus.closest('#setList, #setTabs'))) { const T = [...$('setTabs').children], i = T.findIndex(t => t.classList.contains('on')), n = i + d; if (pauseSet || (n >= 0 && n < T.length)) { T[(n + T.length) % T.length].click(); padSetFocus($('setList').querySelector('.set')); return; } }
+  const tabs = [...$('tabs').children], i = tabs.findIndex(t => t.classList.contains('on')), t = tabs[(i + d + tabs.length) % tabs.length]; t.click();
   padSetFocus(padTop($('tab-' + t.dataset.tab)) || t);
 }
 function padPress(el) {
-  const parent = el.parentElement, data = { ...el.dataset }, keys = Object.keys(data);
+  if (el.tagName !== 'BUTTON') { if (el.id === 'seed' && dev === 'pad') keypad(); else el.focus(); return; }
+  const parent = el.parentElement, data = { ...el.dataset }, keys = Object.keys(data), id = el.id;
   el.click();
   if (!document.contains(el) && parent && keys.length) { // the list was redrawn: find the same choice again
-    const again = [...parent.querySelectorAll('button')].find(b => keys.every(k => b.dataset[k] === data[k]));
+    const again = [...(document.contains(parent) ? parent : document).querySelectorAll('button')].find(b => keys.every(k => b.dataset[k] === data[k]));
     if (again) padSetFocus(again);
   }
 }
+function goBack(root) {
+  if (root.id === 'ask') $('askN').click(); else if (root.id === 'credits') closeCredits(); else if (root.id === 'pause') { if (pauseSet) pauseSettings(false); else { padSetFocus(null); setPaused(false); } }
+  else if (root.id === 'results') { padSetFocus(null); $('rMenu').click(); } else if (root.id === 'menu') padSetFocus([...$('tabs').children].find(t => t.classList.contains('on')));
+}
+const DIRS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+function menuKey(root, code, again) {
+  if (root.id === 'title') { if (!again) titleGo(); return true; }
+  const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '');
+  if (DIRS[code]) { if (typing) { if (DIRS[code][0]) return false; document.activeElement.blur(); } padMove(root, ...DIRS[code]); return true; }
+  if (again) return code === 'Enter' || code === 'Space';
+  if (code === 'Enter' || (code === 'Space' && !typing)) { if (typing) { document.activeElement.blur(); return true; } if (padFocus && root.contains(padFocus) && padFocus.offsetParent) padPress(padFocus); else padSetFocus(padStart(root)); return true; }
+  if (code === 'Escape' || (code === 'Backspace' && !typing)) { if (typing) document.activeElement.blur(); goBack(root); return true; }
+  if (root.id === 'menu' && !typing) { if (code === 'KeyQ') { padTab(-1); return true; } if (code === 'KeyE') { padTab(1); return true; } if (code === 'KeyG' && !building) { padSetFocus(null); $('goBtn').click(); return true; } if (code === 'KeyT') return false; }
+  if (root.id === 'pause' && pauseSet && (code === 'KeyQ' || code === 'KeyE')) { padTab(code === 'KeyQ' ? -1 : 1); return true; }
+  return root.id !== 'menu' && root.id !== 'pause';
+}
 function padMenu(p, root, pressed, dt) {
-  const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
-  let dir = null;
+  if (root.id === 'title') { if (p.buttons.some((b, i) => pressed(i))) titleGo(); return; }
+  const ax = p.axes[0] || 0, ay = p.axes[1] || 0; let dir = null;
   if (p.buttons[12]?.pressed || ay < -0.55) dir = 'u'; else if (p.buttons[13]?.pressed || ay > 0.55) dir = 'd';
   else if (p.buttons[14]?.pressed || ax < -0.55) dir = 'l'; else if (p.buttons[15]?.pressed || ax > 0.55) dir = 'r';
-  if (dir !== padNav.dir) { padNav.dir = dir; padNav.t = 0.38; if (dir) step(dir); }
-  else if (dir) { padNav.t -= dt; if (padNav.t <= 0) { padNav.t = 0.11; step(dir); } }
-  function step(d) { padMove(root, d === 'l' ? -1 : d === 'r' ? 1 : 0, d === 'u' ? -1 : d === 'd' ? 1 : 0); }
-  // right stick scrolls long lists
-  const ry = p.axes[3] || 0;
-  if (Math.abs(ry) > 0.2) { const pane = root.querySelector('.pane:not([hidden])') || root.querySelector('.card'); if (pane) pane.scrollTop += ry * dt * 900; }
+  const go = d => padMove(root, d === 'l' ? -1 : d === 'r' ? 1 : 0, d === 'u' ? -1 : d === 'd' ? 1 : 0);
+  if (dir !== padNav.dir) { padNav.dir = dir; padNav.t = 0.36; if (dir) go(dir); } else if (dir) { padNav.t -= dt; if (padNav.t <= 0) { padNav.t = 0.1; go(dir); } }
+  const ry = p.axes[3] || 0; if (Math.abs(ry) > 0.2) { const pane = padFocus?.closest('.page') || root.querySelector('.page, .card'); if (pane) pane.scrollTop += ry * dt * 1100; }
   const fresh = !padFocus || !root.contains(padFocus) || padFocus.offsetParent === null;
   if (fresh && (pressed(0) || pressed(1))) { padSetFocus(padStart(root)); return; } // the first press only shows where you are
-  if (pressed(0) && !fresh) padPress(padFocus);
-  if (root.id === 'menu') {
-    if (pressed(4)) padTab(-1); if (pressed(5)) padTab(1);
-    if (pressed(9) && !building) { padSetFocus(null); startRace(); }
-    if (pressed(1)) padSetFocus([...$('tabs').children].find(t => t.classList.contains('on')));
-    if (pressed(3)) $('randBtn').click();
-  } else if (root.id === 'pause') {
-    if (pressed(1) && pauseSet) pauseSettings(false);
-    else if (pressed(1) || pressed(9)) { padSetFocus(null); setPaused(false); }
-  } else if (root.id === 'results') {
-    if (pressed(9)) { padSetFocus(null); $('rRetry').click(); }
-    if (pressed(1)) { padSetFocus(null); $('rMenu').click(); }
-  }
+  if (pressed(0) && !fresh) { padPress(padFocus); return; }
+  if (pressed(1)) { goBack(root); return; }
+  if (root.id === 'menu') { if (pressed(4)) padTab(-1); if (pressed(5)) padTab(1); if (pressed(9) && !building) { padSetFocus(null); $('goBtn').click(); } if (pressed(3)) $('randBtn').click(); }
+  else if (root.id === 'pause') { if (pauseSet) { if (pressed(4)) padTab(-1); if (pressed(5)) padTab(1); } if (pressed(9)) { padSetFocus(null); setPaused(false); } }
+  else if (root.id === 'results' && pressed(9)) { padSetFocus(null); (champLast ? $('rNext') : $('rRetry')).click(); }
 }
+addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const b = e.target.closest && e.target.closest('button'); if (b && b !== padFocus && padUI()?.contains(b)) padSetFocus(b, true); });
+
+// ---------------- questions, the controller page, the number pad ----------------
+let askYes = null, askNo = null;
+function ask(title, text, yes, no, go, o = {}) { $('askT').textContent = title; $('askP').textContent = text; $('askY').textContent = yes; $('askN').textContent = no; $('askN').hidden = !no; $('askX').hidden = o.text == null; $('askX').value = o.text || ''; askYes = go; askNo = o.no; $('ask').hidden = false; const back = padFocus; ask.back = back; padSetFocus(o.safe === false ? $('askY') : $('askN')); if (o.text) { $('askX').select(); } }
+const askEnd = f => { $('ask').hidden = true; const v = $('askX').value; padSetFocus(ask.back && document.contains(ask.back) ? ask.back : null); f && f(v); };
+$('askY').onclick = () => { const f = askYes; if (f && f.keep) { f($('askX').value); return; } askEnd(f); }; $('askN').onclick = () => askEnd(askNo);
+let bindOn = false, bindWhat = null, bindKind = 'pad', bindIdle = null;
+const KEYNAMES = { KeyW: 'Throttle', KeyS: 'Brake, reverse', KeyA: 'Steer left', KeyD: 'Steer right', Space: 'Handbrake', KeyE: 'Shift up', KeyQ: 'Shift down', KeyV: 'Next view', Digit0: 'First view', KeyB: 'Look back', KeyR: 'Reset to the road (+5 s)', KeyL: 'Headlights', KeyI: 'Wipers', KeyJ: 'Change a tyre (stopped)', KeyK: 'Cutaway', KeyT: '2D or 3D', KeyH: 'Show or hide the readouts', KeyF: 'Frame rate', BracketLeft: 'Previous film look', BracketRight: 'Next film look', KeyP: 'Pause' };
+function bindDraw() {
+  const P = bindKind === 'pad', M = padMap(); $('bindT').textContent = P ? 'Controller' : 'Keys'; $('bindP').textContent = bindWhat ? (P ? 'Press the button for: ' + PADNAMES[bindWhat] : 'Press the key for: ' + KEYNAMES[bindWhat]) : P ? (padId ? padId.slice(0, 70) : 'Press any button on the controller.') : 'Pick an action, then press its new key. Two keys change places.';
+  $('bindBody').innerHTML = (P ? '<div class="test" id="padTest"></div>' : '') + Object.entries(P ? PADNAMES : KEYNAMES).map(([k, n]) => `<button class="set${bindWhat === k ? ' on' : ''}" data-b="${k}"><span class="sn">${n}</span><span class="sv" style="display:block">${bindWhat === k ? '…' : P ? glyph(M[k]) : cap(k)}</span></button>`).join('');
+}
+function openBind(kind) { bindKind = kind; bindWhat = null; $('bind').hidden = false; bindDraw(); padSetFocus($('bindBody').querySelector('.set')); clearInterval(bindIdle); bindIdle = setInterval(padShow, 50); }
+function padShow() { const el = $('padTest'); if (!el) return; const p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(x => x && x.connected); if (!p) { el.textContent = 'No controller is answering yet. Press any button on it.'; return; } const st = (x, y) => `<span class="stick"><i style="transform:translate(${x * 26}px,${y * 26}px)"></i></span>`; el.innerHTML = st(p.axes[0] || 0, p.axes[1] || 0) + st(p.axes[2] || 0, p.axes[3] || 0) + p.buttons.map((b, i) => `<span class="${b.pressed || b.value > 0.1 ? 'dn' : ''}">${i < 16 ? glyph(i).replace(/<\/?i[^>]*>/g, '') : i}${b.value > 0.02 && b.value < 0.98 ? ' ' + Math.round(b.value * 100) : ''}</span>`).join(''); }
+$('bindBody').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.n != null) { padKey(b.dataset.n); return; } setTimeout(() => { bindWhat = b.dataset.b; bindOn = true; bindDraw(); }, 0); });
+function padBind(p, pressed) { if (bindKind !== 'pad' || !bindWhat) return; const i = p.buttons.findIndex((b, k) => pressed(k)); if (i < 0) return; const M = padMap(), other = Object.keys(M).find(k => M[k] === i && k !== bindWhat); if (other) S.pad.map[other] = M[bindWhat]; S.pad.map[bindWhat] = i; endBind(); }
+function keyBind(code) { const k = bindWhat; if (code === 'Escape') return endBind(); if (bindKind !== 'key') return; /* the key pressed now does what k does; the old key takes over what this one did */ const was = Object.keys(S.keys).find(x => S.keys[x] === k) || k, did = S.keys[code] || code; if (code !== was) { S.keys[code] = k; S.keys[was] = did; for (const x of Object.keys(S.keys)) if (S.keys[x] === x) delete S.keys[x]; } endBind(); }
+function endBind() { const k = bindWhat; bindWhat = null; bindOn = false; saveSettings(); bindDraw(); padSetFocus($('bindBody').querySelector(`[data-b="${k}"]`)); }
+$('bindDone').onclick = () => { if (bindKind === 'num') { S.seed = clamp(parseInt(num || '0', 10) || 0, 0, 999999999); saveSettings(); renderStageList(); renderSelInfo(); scheduleLoad(); } $('bind').hidden = true; $('bindReset').hidden = false; clearInterval(bindIdle); bindWhat = null; bindOn = false; padSetFocus(padStart(padUI() || $('menu'))); promptKey = ''; };
+$('bindReset').onclick = () => { if (bindKind === 'pad') S.pad.map = {}; else S.keys = {}; saveSettings(); bindDraw(); };
+let num = ''; function keypad() { bindKind = 'num'; num = ''; $('bind').hidden = false; $('bindT').textContent = 'Stage code'; $('bindP').textContent = '–'; $('bindReset').hidden = true; $('bindBody').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => `<button class="ghostbtn" data-n="${n}">${n}</button>`).join('') + '<button class="ghostbtn" data-n="x">Delete</button>'; padSetFocus($('bindBody').querySelector('button')); }
+function padKey(n) { num = n === 'x' ? num.slice(0, -1) : (num + n).slice(0, 9); $('bindP').textContent = num || '–'; }
+function closeCredits() { $('credits').hidden = true; padSetFocus(credits.back && document.contains(credits.back) ? credits.back : null); }
+function credits(html) { credits.back = padFocus; $('crBody').innerHTML = html + '<div class="btns"><button class="go">Back</button></div>'; $('credits').hidden = false; $('crBody').scrollTop = 0; $('crBody').querySelector('.go').onclick = closeCredits; padSetFocus($('crBody').querySelector('.go'), true); }
 
 // ---------------- camera rig ----------------
 // ---------------- camera rig: 324 views from cameras.js ----------------
@@ -675,7 +700,7 @@ const rig = {
     const target = yawCar + wrapAngle(yawVel - yawCar) * (spec.follow ?? 0.38) * clamp(sp / 12, 0, 1);
     if (!this.init) this.yaw = target;
     this.yaw += wrapAngle(target - this.yaw) * Math.min(1, dt * 5);
-    const sh = this.shake; this.shake *= Math.exp(-dt * 6);
+    const sh = this.shake * S.acc.shake / 100; this.shake *= Math.exp(-dt * 6);
     const n = performance.now() / 1000;
     const jx = (Math.sin(n * 37) + Math.sin(n * 53)) * 0.5 * sh, jy = (Math.sin(n * 41) + Math.sin(n * 29)) * 0.5 * sh;
     const rush = clamp(sp / 55, 0, 1), turnR = clamp((this.turn = (this.turn || 0) + ((veh.ang ? veh.ang.y : 0) - (this.turn || 0)) * Math.min(1, dt * 4)), -1.2, 1.2);
@@ -696,7 +721,7 @@ const rig = {
         const D = spec.d * (1 + push * 0.07 + rush * 0.05), rough = rush * (world.loc && world.loc.surface === 'tarmac' ? 0.35 : 1);
         follow(_v2.set(p.x - dx * D * sk - dz * (spec.side || 0) * sk, p.y + spec.h * sk, p.z - dz * D * sk + dx * (spec.side || 0) * sk), spec.k);
         camera.position.x += jx * 0.05; camera.position.y += jy * 0.05;
-        camera.position.y += Math.sin(n * 61) * Math.sin(n * 23) * rough * 0.014; { const side = turnR * rush * 2.4; camera.lookAt(p.x + dx * 3 * sk + dz * side, p.y + 0.85 * sk * Math.min(1, spec.h / 1.5), p.z + dz * 3 * sk - dx * side); } camera.rotateZ(-turnR * rush * 0.05);
+        camera.position.y += Math.sin(n * 61) * Math.sin(n * 23) * rough * 0.014 * S.acc.shake / 100; { const side = turnR * rush * 2.4; camera.lookAt(p.x + dx * 3 * sk + dz * side, p.y + 0.85 * sk * Math.min(1, spec.h / 1.5), p.z + dz * 3 * sk - dx * side); } camera.rotateZ(-turnR * rush * 0.05);
         if (spec.fov) fov = spec.fov + clamp(sp / 55, 0, 1) * 6;
         break;
       }
@@ -818,7 +843,7 @@ function startRace() {
   mud.level = 0; mud.shown = -1; mudTick(0);
   audio.init(); audio.setMuted(!S.sound); audio.voice = S.voice; audio.setEngine(carCls.sound, carCls);
   $('menu').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('replayBar').hidden = true;
-  $('hud').hidden = false; $('touch').hidden = !isTouch;
+  $('title').hidden = true; $('hud').hidden = false; $('touch').hidden = dev !== 'touch'; padSetFocus(null); promptKey = '';
   camera.clearViewOffset();
   skids.clear(); particles.clear();
   placeAtStart();
@@ -842,7 +867,7 @@ function startRace() {
   $('hDelta').textContent = ''; $('hNotes').innerHTML = ''; lastNotesKey = '';
   for (const u of $('hProg').querySelectorAll('u')) u.remove();
   for (const s of world.splits) { const u = document.createElement('u'); u.style.left = ((s - world.startS) / (world.finishS - world.startS) * 100) + '%'; $('hProg').appendChild(u); }
-  $('hHint').textContent = isTouch ? '' : 'Space handbrake · V camera · 0 first view · [ ] style · T 2D / 3D · R reset · Esc pause';
+  $('hHint').innerHTML = dev === 'touch' ? '' : dev === 'pad' ? 'B handbrake · Y camera · RB lights · Left stick click: reset · Menu pause' : `${capOf('Space')} handbrake · ${capOf('KeyV')} camera · ${capOf('Digit0')} first view · ${capOf('BracketLeft')} ${capOf('BracketRight')} style · ${capOf('KeyT')} 2D / 3D · ${capOf('KeyR')} reset · Esc pause`; $('hHint').classList.remove('gone'); $('hHint').style.display = $('hHint').innerHTML ? '' : 'none'; clearTimeout(startRace.h); startRace.h = setTimeout(() => $('hHint').classList.add('gone'), 14000);
   rig.init = false; flat.reset(); state = 'countdown'; cdT = 3.6; lastBeep = 4;
   // the first time a stage is driven, a camera flies down the opening stretch towards the start before the countdown
   flyT = 0; if (!isFlat() && lastFly !== stageKey()) { lastFly = stageKey(); flyT = 4.2; cdT += flyT; } paused = false;
@@ -886,7 +911,7 @@ function showResults() {
   const draw = () => { $('resTabs').innerHTML = tabs.length > 1 ? tabs.map(([n], i) => `<button class="chip${i === at ? ' on' : ''}" data-i="${i}">${n}</button>`).join('') : ''; $('resBoard').innerHTML = tabs[at] ? tabs[at][1] : ''; const mine = $('resBoard').querySelector('.me'); if (mine) $('resBoard').scrollTop = Math.max(0, mine.offsetTop - $('resBoard').clientHeight / 2); };
   $('resTabs').onclick = (e) => { const b2 = e.target.closest('button'); if (b2) { at = +b2.dataset.i; draw(); } }; draw();
   $('rRetry').hidden = !!champLast; $('rNext').className = champLast ? 'go' : 'ghostbtn'; $('rNext').textContent = !champLast ? 'Next stage' : champ.done ? 'Season finished' : champLast.ended ? 'Next rally' : 'Next stage';
-  $('results').hidden = false; $('touch').hidden = true;
+  $('results').hidden = false; $('touch').hidden = true; promptKey = ''; if (dev === 'pad' || dev === 'kbd') padSetFocus(champLast ? $('rNext') : $('rRetry'));
   renderStageList();
 }
 const spdText = v => S.units === 'mph' ? Math.round(v * 2.237) + ' mph' : Math.round(v * 3.6) + ' km/h';
@@ -911,16 +936,16 @@ function toMenu() {
   if (ghostMesh) ghostMesh.root.visible = false;
   placeAtStart(); rig.init = false; flat.reset();
   if (champ) leaveChamp();
-  renderMenu();
+  renderMenu(); padSetFocus(dev === 'pad' || dev === 'kbd' ? $('goBtn') : null); promptKey = '';
 }
 
 let pauseSet = false;
 function pauseSettings(on) {
   const pane = $('tab-opts'); pauseSet = on;
-  if (on) { $('pSetBody').appendChild(pane); pane.hidden = false; pane.scrollTop = 0; renderTod(); renderQ(); renderCams(); syncChips(); }
-  else { $('tab-car').after(pane); pane.hidden = !$('tabs').querySelector('[data-tab="opts"]').classList.contains('on'); }
-  $('pMain').hidden = on; $('pSet').hidden = !on; $('pause').classList.toggle('set', on);
-  padSetFocus(padSeen ? (on ? padStart($('pause')) : $('pSettings')) : null); // a controller keeps its place
+  if (on) { $('pSetBody').appendChild(pane); pane.hidden = false; drawSets(); }
+  else { $('tab-car').after(pane); pane.hidden = menuTab !== 'opts'; }
+  $('pMain').hidden = on; $('pSet').hidden = !on; $('pause').classList.toggle('set', on); promptKey = '';
+  padSetFocus(dev === 'pad' || dev === 'kbd' ? (on ? padStart($('pause')) : $('pSettings')) : null); // the place is kept
 }
 function setPaused(p) {
   if (!['race', 'countdown', 'finished'].includes(state)) return;
@@ -928,7 +953,7 @@ function setPaused(p) {
   if (pauseSet) pauseSettings(false);
   paused = p; $('pause').hidden = !p;
   if (p) { $('pauseSub').textContent = `${stageName()} · ${fmt(race.t + race.pen)}`; syncChips(); audio.stopVoice(); }
-  photo = false; $('photoHint').hidden = true;
+  photo = false; $('photoHint').hidden = true; promptKey = ''; if (p) { if (dev === 'pad' || dev === 'kbd') padSetFocus($('pResume')); } else padSetFocus(null);
 }
 
 function setCam(i) {
@@ -1002,10 +1027,6 @@ function setMode(m) {
   if (m === '2d') S.v2 = S.cam; else if (S.v2 < CAMS.length) S.cam = S.v2; // the same view carries over
   S.mode = m; saveSettings(); applyMode(); renderModes(); renderCams();
   if (state !== 'menu') showMsg(`<small>${is2D() ? '2D' : '3D'} MODE</small>`, 1100);
-}
-function renderModes() {
-  for (const id of ['modeRow', 'modeRow2', 'pMode']) $(id).innerHTML = [['3d', '3D'], ['2d', '2D']].map(([k, l]) => `<button class="chip${S.mode === k ? ' on' : ''}" data-m="${k}" aria-pressed="${S.mode === k}">${l}</button>`).join('');
-  $('photoHint').textContent = isFlat() ? 'Photo mode · drag to turn · scroll or pinch to zoom · Esc to return' : 'Photo mode · drag to orbit · scroll or pinch to zoom · Esc to return';
 }
 // manual gears: the first shift switches the car from automatic
 function shiftGear(d) {
@@ -1098,8 +1119,7 @@ function onKey(code) {
   if (code === 'KeyJ' && state === 'race' && !paused) changeTyre();
   if (code === 'KeyH') { hudOff = !hudOff; $('hud').classList.toggle('off', hudOff); }
   if (code === 'KeyT' && !building && !paused) setMode(is2D() ? '3d' : '2d');
-  if (code === 'KeyF') { const f = $('hFps'); f.hidden = !f.hidden; }
-  if (code === 'Enter' && state === 'menu' && !building) startRace();
+  if (code === 'KeyF') { S.showFps = !S.showFps; saveSettings(); $('hFps').hidden = !S.showFps; }
 }
 
 // ---------------- ghost & replay ----------------
@@ -1154,14 +1174,14 @@ let lastNotesKey = '';
 function noteSVG(nt) {
   if (nt.dir === 'C') {
     const jump = nt.sev === 'jump';
-    return `<svg viewBox="0 0 100 100"><path d="M8 74 Q50 ${jump ? 12 : 34} 92 74" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round"/>${jump ? '<path d="M50 50 V18 M37 31 L50 17 L63 31" stroke="#ff5a1f" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' : ''}</svg>`;
+    return `<svg viewBox="0 0 100 100"><path d="M8 74 Q50 ${jump ? 12 : 34} 92 74" stroke="#1a1917" stroke-width="9" fill="none" stroke-linecap="round"/>${jump ? '<path d="M50 50 V18 M37 31 L50 17 L63 31" stroke="#d8210f" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' : ''}</svg>`;
   }
   const ang = [178, 128, 104, 84, 64, 46, 30][nt.sev] * Math.PI / 180, L = nt.dir === 'L', R = 22;
   const sx = L ? 66 : 34, cy = 60, cx = L ? sx - R : sx + R;
   const ex = L ? cx + R * Math.cos(ang) : cx - R * Math.cos(ang), ey = cy - R * Math.sin(ang);
   const tx = L ? -Math.sin(ang) : Math.sin(ang), ty = -Math.cos(ang), nx = -ty, ny = tx;
   const tip = [ex + tx * 13, ey + ty * 13], b1 = [ex + nx * 9, ey + ny * 9], b2 = [ex - nx * 9, ey - ny * 9];
-  const col = nt.sev <= 2 ? '#ff5a1f' : '#fff';
+  const col = nt.sev <= 2 ? '#d8210f' : '#1a1917';
   return `<svg viewBox="0 0 100 100"><path d="M${sx} 92 L${sx} ${cy} A${R} ${R} 0 0 ${L ? 0 : 1} ${ex.toFixed(1)} ${ey.toFixed(1)}" stroke="${col}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M${tip[0].toFixed(1)} ${tip[1].toFixed(1)} L${b1[0].toFixed(1)} ${b1[1].toFixed(1)} L${b2[0].toFixed(1)} ${b2[1].toFixed(1)} Z" fill="${col}"/></svg>`;
 }
 function updateNotes(s, speed) {
@@ -1175,7 +1195,7 @@ function updateNotes(s, speed) {
   $('hNotes').innerHTML = show.map((nt, k) => {
     const num = nt.dir === 'C' ? '' : nt.sev === 0 ? 'HP' : nt.sev;
     const mods = nt.dir === 'C' ? (nt.sev === 'jump' ? 'Jump' : 'Crest') : nt.mods.join(' ');
-    return `<div class="note hbox${k ? ' next' : ''}">${noteSVG(nt)}<b>${num}</b><span>${mods}</span></div>`;
+    return `<div class="note${k ? ' next' : ''}${nt.dir !== 'C' && nt.sev <= 2 ? ' slow' : ''}">${noteSVG(nt)}<b>${num}</b><span>${mods}</span></div>`;
   }).join('');
 }
 
@@ -1260,8 +1280,9 @@ function drawCars() {
   if (ghostMesh && ghostMesh.root.visible) ghostPic.draw(renderer, camera, ghostMesh.dims || veh.dims, shadows); else ghostPic.mesh.visible = false;
 }
 
-let manual = false;
+let manual = false, menuV = [8.2, 0.7, 0.9, 46];
 function frame(now) {
+  if (S.fpsCap && now - last < 1000 / S.fpsCap - 1.5) return;
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   // one frame at a time on the graphics card: while the last one is still being drawn, this one only moves the game on.
   // Without this a slow graphics chip queues frames up until the browser stops for about a second to catch up.
@@ -1310,10 +1331,10 @@ function tick(dt, draw) {
     if (steps >= 40) acc = 0;
     const hit = Math.max(world.collide(veh), world.trafficHit(veh));
     showInterpolated();
-    if (hit > 3) { audio.impact(hit); if (life) life.impact(hit); rig.shake = Math.min(3, rig.shake + hit * 0.15); }
+    if (hit > 3) { rumble(hit / 14, 180); audio.impact(hit); if (life) life.impact(hit); rig.shake = Math.min(3, rig.shake + hit * 0.15); }
     // suspension jolts feed the camera shake
     let jolt = 0; for (const w of veh.wheels) jolt = Math.max(jolt, Math.abs(w.compVel));
-    rig.shake = Math.min(3, rig.shake + Math.max(0, jolt - 0.6) * 0.04 + veh.scrape * 2);
+    rig.shake = Math.min(3, rig.shake + Math.max(0, jolt - 0.6) * 0.04 + veh.scrape * 2); if (jolt > 2.4 && state === 'race') rumble(jolt / 7, 90);
     syncCar(dt);
     if (state !== 'menu') wheelFx(dt, false);
 
@@ -1359,10 +1380,10 @@ function tick(dt, draw) {
     // camera
     if (state === 'menu') {
       rig.orbit += dt * 0.12;
-      const p = veh.pos, r = 7.6, a = rig.orbit;
-      camera.position.set(p.x + Math.sin(a) * r, p.y + 1.1 + Math.sin(a * 0.7) * 0.4, p.z + Math.cos(a) * r);
+      const V = { stage: [9.4, 1.9, 0.5, 42], champ: [15, 6.2, 0.2, 40], car: [6.6, 0.55, 0.05, 36], opts: [11, 3.4, 0.3, 40] }[$('title').hidden ? menuTab : 'title'] || [8.2, 0.7, 0.9, 46], p = veh.pos, k = Math.min(1, dt * 2.4); menuV = menuV.map((v, i) => v + (V[i] - v) * k); const a = rig.orbit, sz = Math.max(1, veh.dims.L / 4.4), r = menuV[0] * sz;
+      camera.position.set(p.x + Math.sin(a) * r, p.y + menuV[1] * sz + Math.sin(a * 0.7) * 0.3, p.z + Math.cos(a) * r);
       const g = world.height(camera.position.x, camera.position.z) + 0.6; if (camera.position.y < g) camera.position.y = g;
-      camera.lookAt(p.x, p.y + 0.15, p.z); rig.setFov(40);
+      camera.lookAt(p.x, p.y + menuV[2], p.z); rig.setFov(menuV[3]);
     } else if (state === 'results') {
       rig.orbit += dt * 0.1;
       const p = veh.pos; camera.position.set(p.x + Math.sin(rig.orbit) * 9, p.y + 2.5, p.z + Math.cos(rig.orbit) * 9); camera.lookAt(p); rig.setFov(45);
@@ -1388,7 +1409,8 @@ function tick(dt, draw) {
 
   if (window.__apexCam) { camera.position.fromArray(window.__apexCam.pos); camera.lookAt(...window.__apexCam.look); rig.setFov(35); }
   // menu framing: push the car into the space right of the panel
-  if (state === 'menu' && innerWidth > 700) camera.setViewOffset(innerWidth, innerHeight, -Math.min(440, innerWidth) * 0.45, 0, innerWidth, innerHeight);
+  const panelW = state === 'menu' && !$('menu').hidden ? $('menu').offsetWidth : 0;
+  if (state === 'menu' && innerWidth > 1000) camera.setViewOffset(innerWidth, innerHeight, -panelW * 0.5, 0, innerWidth, innerHeight);
   else if (state === 'menu') camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.2, innerWidth, innerHeight);
   else if (camera.view && camera.view.enabled) camera.clearViewOffset();
 
@@ -1396,7 +1418,7 @@ function tick(dt, draw) {
     const fw = _v1.set(0, 0, 1).applyQuaternion(veh.q), q = { pos: veh.pos, yaw: Math.atan2(fw.x, fw.z), speed: veh.speed, vel: veh.vel };
     if (state === 'replay') q.speed = pose.speed;
     const still = state === 'menu' || state === 'results', i = Math.min(world.n - 1, carIdx + 6 + Math.round(Math.abs(q.speed) * 0.35));
-    const off = state !== 'menu' ? null : innerWidth > 700 ? [-Math.min(440, innerWidth) * 0.45, 0] : [0, innerHeight * 0.2];
+    const off = state !== 'menu' ? null : innerWidth > 1000 ? [-panelW * 0.5, 0] : [0, innerHeight * 0.2];
     if (!paused || photo || !flat.init) flat.update(dt, flatView(), q, { state: photo ? 'photo' : still ? 'menu' : 'drive', roadYaw: world.HD[i], shake: still || photo ? 0 : rig.shake,
       scale: Math.max(1, veh.dims.L / 4.2), spin: photo ? photoCam.yaw : world.HD[carIdx] + Math.sin(rig.orbit * 0.5) * 0.5, zoom: photoCam.dist }, innerWidth / innerHeight, off);
     if (state === 'replay') $('replayCam').textContent = '2D · ' + flatView().name;
@@ -1473,7 +1495,7 @@ function tick(dt, draw) {
   }
 }
 
-let fpsNow = 0, slowSecs = 0, autoSteps = 0, slowRes = 0, sinceRes = 99, pendingStep = false, slowStage = false;
+let autoNext = false; let fpsNow = 0, slowSecs = 0, autoSteps = 0, slowRes = 0, sinceRes = 99, pendingStep = false, slowStage = false;
 function stepDown() {
   if (Q.ao) { Q.ao = false; Q.fxaa = true; Q.msaa = 0; makePipeline(); }
   else if (Q.bloom) { Q.bloom = false; makePipeline(); }
@@ -1501,146 +1523,113 @@ renderer.domElement.addEventListener('pointerup', ptrUp); renderer.domElement.ad
 renderer.domElement.addEventListener('wheel', e => { if (!photo) return; e.preventDefault(); photoCam.dist = clamp(photoCam.dist * (1 + Math.sign(e.deltaY) * 0.08), 3, 40); }, { passive: false });
 
 // ---------------- menu ----------------
-function renderMenu() { renderLevel(); renderChamp(); goLabel(); renderModes(); renderLooks(); renderCams(); renderLocs(); renderStageList(); renderTod(); renderCls(); renderCars(); renderStats(); renderQ(); syncChips(); renderSelInfo(); }
-function renderLocs() {
-  $('locList').innerHTML = LOCATIONS.map((l, i) => (l.real === true && !REAL[l.dir || 'wv']) || (l.real === 'interstate' && !WVI) ? '' : `<button class="loc${i === S.loc ? ' on' : ''}" data-i="${i}"><i style="background:${l.road.base}"></i><b>${l.name}</b><small>${l.title}</small></button>`).join('');
-}
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+let setTab = 'gfx', camGroup = null;
+const SETS = makeSettings({ S, store, LEVELS, TIMES, Q: () => Q, ...{
+  override: (o, build) => { Object.assign(S.gfxo, o); refreshQ(build); }, setQuality: k => { S.quality = k; S.gfxo = {}; S.autoAt = null; refreshQ(true); }, resetGfx: () => { S.gfxo = {}; S.pic = { b: 100, c: 100, s: 100, v: 1 }; S.glare = 1; S.wxK = 1; S.blur = true; S.fpsCap = 0; useLook('off'); grade(); refreshQ(true); },
+  setTime: v => { S.time = v; if (!world.T) return; applyAtmosphere(); if (groundKey() !== stageGround) { if (state === 'menu') scheduleLoad(); else showMsg('<small>GROUND AND GRIP CHANGE ON THE NEXT STAGE</small>', 1800); } },
+  setMode: v => { if (!building) setMode(v); }, setLite: async v => { S.liteCars = v; saveSettings(); await spawnCar(); }, voice: () => { audio.voice = S.voice; audio.setMuted(!S.sound); if (!S.voice) audio.stopVoice(); }, fps: () => { $('hFps').hidden = !S.showFps; }, reload: () => { saveSettings(); store.set('starting', 0); location.reload(); },
+  glare: () => { window.RallyGlare = S.glare ?? 1; }, weather: () => applyWeather(), grade: () => grade(), looks: () => Looks ? Looks.list.map(l => [l.id, String(l.num).padStart(2, '0') + ' · ' + l.name]) : [], useLook: v => useLook(v),
+  camGroups: () => is2D() ? [...CAM_GROUPS, 'Flat map'] : CAM_GROUPS, camGroup: () => camGroup || camAll()[camIdx()].group, setCamGroup: g => { camGroup = g; const i = camAll().findIndex(c => c.group === g); if (i >= 0) setCam(i); }, camList: () => { const g = camGroup || camAll()[camIdx()].group; return camAll().map((c, i) => [i, c.name, c.group]).filter(c => c[2] === g); }, camAt: () => camIdx(), setCam: i => setCam(i), firstView: () => { camGroup = null; firstView(); },
+  mix: () => audio.setMix(S.snd), soundTest: () => { audio.init(); audio.setMix(S.snd); audio.test(); }, soundReset: () => { S.snd = { ...SOUND_DEFAULTS }; audio.setMix(S.snd); }, voices: () => audio.voices().map(v => [v.name, v.name]), say: () => audio.say('Voice check. Left three, long.', true),
+  bindPad: () => openBind('pad'), bindKeys: () => openBind('key'), rumble: (k, ms) => rumble(k, ms), touch: () => touchLook(), acc: () => accLook(), hudOff: () => hudOff, setHud: v => { hudOff = !v; $('hud').classList.toggle('off', hudOff); }, units: () => { $('hUnit').textContent = S.units === 'mph' ? 'MPH' : 'KM/H'; },
+  offline: () => off.get(), offlineDel: () => off.del(), offlineText: () => off.text(), saveOut: () => saveOut(), saveIn: () => saveIn(), info: () => credits(INFO()), credits: () => credits(CREDITS), controls: () => credits(CONTROLS()),
+  resetAll: () => ask('Reset everything?', 'Every setting goes back to its default. Your best times, ghosts and downloaded stages are kept.', 'Reset', 'Keep mine', () => { try { for (const k of Object.keys(localStorage)) if (k.startsWith('apexrallybeta.') && !/^apexrallybeta\.(best\.|ghostKeys|offline|season|moved)/.test(k)) localStorage.removeItem(k); } catch (e) { /* blocked */ } location.reload(); }) } });
+const camAll = () => is2D() ? ALL2D : CAMS, camIdx = () => is2D() ? S.v2 : S.cam;
+const rowsOf = tab => SETS.filter(x => x.tab === tab), itemOf = el => SETS.find(x => x.id === el.dataset.id && x.tab === el.dataset.tab);
+function change(el, d) { const it = itemOf(el); if (!it) return; if (it.act) { it.act(); return; } step(it, d); saveSettings(); drawSets(); const again = document.querySelector(`.set[data-id="${it.id}"][data-tab="${it.tab}"]`); if (again && padUI()?.contains(again)) padSetFocus(again, true); renderSelInfo(); }
+function drawSets() {
+  $('stageSet').innerHTML = rowsOf('stage').map(rowHTML).join(''); $('carSet').innerHTML = rowsOf('car').map(rowHTML).join(''); $('pSets').innerHTML = rowsOf('pause').map(rowHTML).join('');
+  $('setTabs').innerHTML = TABS.map(([k, n]) => `<button data-s="${k}" class="${k === setTab ? 'on' : ''}">${n}</button>`).join(''); const top = $('setList').scrollTop; let g = null; $('setList').innerHTML = rowsOf(setTab).map(it => (it.group !== g ? `<h4 class="setg">${g = it.group}</h4>` : '') + rowHTML(it)).join(''); $('setList').scrollTop = top; if (!$('setNote').firstElementChild.textContent) note($('setList').querySelector('.set'));
+}
+function note(el) { const it = el && el.classList?.contains('set') && el.dataset.id && itemOf(el), b = $('setNote'); if (!it || !$('setList').contains(el)) return; b.firstElementChild.textContent = it.n; b.lastElementChild.textContent = typeof it.note === 'function' ? it.note() : it.note || ''; }
+for (const id of ['stageSet', 'carSet', 'pSets', 'setList']) $(id).addEventListener('click', e => { const b = e.target.closest('.set'); if (!b) return; padSetFocus(b, true); const A = [...b.querySelectorAll('.sv > i')]; change(b, e.target.closest('.sv > i') === A[0] ? -1 : 1); });
+$('setTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setTab = b.dataset.s; $('setNote').firstElementChild.textContent = ''; drawSets(); $('setList').scrollTop = 0; });
+const renderTod = () => drawSets(), renderQ = () => drawSets(), renderCams = () => drawSets(), renderModes = () => drawSets(), renderLevel = () => drawSets(), syncChips = () => { drawSets(); $('hUnit').textContent = S.units === 'mph' ? 'MPH' : 'KM/H'; };
+function refreshQ(build) {
+  saveSettings(); qKey = S.quality === 'auto' ? autoQ() : QUALITY[S.quality] ? S.quality : 'low'; Q = makeQ(qKey); autoSteps = 0; prMax = prFor(Q); pr = prMax;
+  makePipeline(); setupShadow(); clouds.build(Q.clouds || 1); if (world.T) { world.shrubD.value = Q.shrubD || 0.01; if (!isFlat()) world.lodD.value = Q.treeLod; applyAtmosphere(); } if (build) scheduleLoad();
+}
+const CVM = { off: null, protan: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998], deutan: [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881], tritan: [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.3039] };
+function grade() {
+  userU.value.set(Math.pow(100 / S.pic.b, 1.4), S.pic.c / 100, S.pic.s / 100); vigU.value = (S.pic.v ?? 1) ? 0.32 : 0; const m = CVM[S.acc.cv], I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  if (!m) for (let r = 0; r < 3; r++) cvU[r].value.set(I[r * 3], I[r * 3 + 1], I[r * 3 + 2]); else { const E = S.acc.cv === 'tritan' ? [1, 0, 0.7, 0, 1, 0.7, 0, 0, 0] : [0, 0, 0, 0.7, 1, 0, 0.7, 0, 1], D = I.map((v, k) => v - m[k]); for (let r = 0; r < 3; r++) cvU[r].value.set(...[0, 1, 2].map(c => I[r * 3 + c] + E[r * 3] * D[c] + E[r * 3 + 1] * D[3 + c] + E[r * 3 + 2] * D[6 + c])); }
+}
+function applyWeather() { const k = S.wxK ?? 1; snowfall.points.count = Math.round((isTouch ? 2000 : 4000) * k); rain.points.count = Math.round((isTouch ? 3000 : 6000) * k); }
+function touchLook() { const r = document.documentElement.style; r.setProperty('--tb', S.tc.size / 100 * (Math.min(innerWidth, innerHeight) > 700 ? 1.25 : 1)); r.setProperty('--to', S.tc.op / 100); $('touch').classList.toggle('stick', S.tc.mode === 'stick'); $('touch').classList.toggle('left', !!S.tc.left); }
+function accLook() { const r = document.documentElement.style, b = document.body.classList; r.setProperty('--txt', S.acc.txt); r.setProperty('--hud', S.acc.hud); b.toggle('hv', !!S.acc.hv); b.toggle('still', !!S.acc.still); window.RallyFlash = S.acc.flash; rimU.value = S.acc.hv ? 1.5 : 0.22; world.hvU && (world.hvU.value = S.acc.hv ? 1 : 0); }
+
+function renderMenu() { renderChamp(); goLabel(); renderLocs(); renderStageList(); renderCls(); renderCars(); renderStats(); syncChips(); renderSelInfo(); }
+const CODE = { wva: 'WV', oh: 'OH', ri: 'RI', vt: 'VT', sd: 'SD', wy: 'WY', hi: 'HI', de: 'DE', dc: 'DC', gl: 'GRL', aq: 'ATA', nh: 'NH', wvi: 'I-64', chs: 'CRW', cln: 'CLN', isl: 'ISL', swe: 'SWE', fin: 'FIN', mon: 'MCO', wal: 'WAL', ken: 'KEN', gre: 'GRC', jap: 'JPN', chl: 'CHL', sar: 'SAR' };
+function renderLocs() {
+  $('locList').innerHTML = LOCATIONS.map((l, i) => (l.real === true && !REAL[l.dir || 'wv']) || (l.real === 'interstate' && !WVI) ? '' : `<button class="loc${i === S.loc ? ' on' : ''}" data-i="${i}"><i data-c="${CODE[l.id] || l.id.toUpperCase()}" style="background-image:url(tex/s/${(GROUND[l.id] || [])[4] || 'wgravel'}_c.webp);background-color:${l.road.base}"></i><b>${l.name}</b><small>${l.title}</small></button>`).join('');
+}
 function renderCounties() {
-  if (!WV) return;
+  if (!WV) return; $('ctyName').textContent = WV[S.county].county;
   const q = $('countyFind').value.trim().toLowerCase();
   $('countyList').innerHTML = WV.map((c, i) => !q || c.county.toLowerCase().includes(q) ? `<button class="chip${i === S.county ? ' on' : ''}" data-c="${i}">${esc(c.county)}</button>` : '').join('');
 }
+const setCounty = i => { S.county = (i + WV.length) % WV.length; S.stage = 0; saveSettings(); renderStageList(); renderSelInfo(); scheduleLoad(); };
 function renderStageList() {
   const loc = LOCATIONS[S.loc], wv = isWV() && WV, wvi = isWVI() && WVI;
-  $('wvBox').hidden = !wv; if (wv) { const u = loc.unit || 'County'; $('wvBox').querySelector('.lbl').textContent = u; $('countyFind').placeholder = 'Find a ' + u.toLowerCase(); } $('wvCredit').hidden = !(wv || wvi); $('seedRow').hidden = !!(wv || wvi);
-  if (wvi) {
-    $('stageList').innerHTML = WVI.map((st, i) => {
-      const b = bestFor(`wvi-${i}`);
-      return `<button class="stg${i === S.stage ? ' on' : ''}" data-i="${i}"><span class="n">${i + 1}</span><span class="t">${esc(st.name)}<br><small style="color:var(--dim);font-weight:400">${esc(st.county)} County · oncoming traffic · no speed limit</small></span><span class="m">${b ? 'Best ' + fmt(b.t) : st.km.toFixed(1) + ' km'}</span></button>`;
-    }).join('');
-    return;
-  }
-  if (wv) {
-    renderCounties();
-    $('stageList').innerHTML = WV[S.county].stages.map((st, i) => {
-      const b = bestFor(`${realKey()}-${S.county}-${i}`);
-      return `<button class="stg${i === S.stage ? ' on' : ''}" data-i="${i}"><span class="n">${i + 1}</span><span class="t">${esc(st.name)}<br><small style="color:var(--dim);font-weight:400">${st.near ? 'near ' + esc(st.near) + ' · ' : ''}${st.surface}</small></span><span class="m">${b ? 'Best ' + fmt(b.t) : st.km.toFixed(1) + ' km'}</span></button>`;
-    }).join('');
-    return;
-  }
-  $('stageList').innerHTML = loc.stages.map((n, i) => {
-    const seed = (hashStr(loc.id + ':' + i) % 90000) + 10000, b = bestFor(loc.id + '-' + seed);
-    return `<button class="stg${S.seed == null && i === S.stage ? ' on' : ''}" data-i="${i}"><span class="n">${i + 1}</span><span class="t">${n}</span><span class="m">${b ? 'Best ' + fmt(b.t) : 'Code ' + seed}</span></button>`;
-  }).join('');
-  $('seed').value = S.seed != null ? S.seed : '';
+  $('stHead').innerHTML = `<span>${esc(loc.name)}</span><span>${wv || wvi ? 'Real roads' : 'Special stages'}</span>`;
+  $('wvBox').hidden = !wv; if (wv) { const u = loc.unit || 'County'; $('countyFind').placeholder = 'Find a ' + u.toLowerCase(); } $('wvCredit').hidden = !(wv || wvi); $('seedRow').hidden = !!(wv || wvi);
+  const row = (i, on, name, sub, b, m) => `<button class="stg${on ? ' on' : ''}" data-i="${i}"><span class="n">${i + 1}</span><span class="t">${esc(name)}${sub ? `<br><small>${sub}</small>` : ''}</span><span class="m">${b ? 'Best ' + fmt(b.t) : m}</span></button>`;
+  if (wvi) $('stageList').innerHTML = WVI.map((st, i) => row(i, i === S.stage, st.name, `${esc(st.county)} County · oncoming traffic · no speed limit`, bestFor(`wvi-${i}`), st.km.toFixed(1) + ' km')).join('');
+  else if (wv) { renderCounties(); $('stageList').innerHTML = WV[S.county].stages.map((st, i) => row(i, i === S.stage, st.name, `${st.near ? 'near ' + esc(st.near) + ' · ' : ''}${st.surface}`, bestFor(`${realKey()}-${S.county}-${i}`), st.km.toFixed(1) + ' km')).join(''); }
+  else { $('stageList').innerHTML = loc.stages.map((n, i) => { const seed = (hashStr(loc.id + ':' + i) % 90000) + 10000; return row(i, S.seed == null && i === S.stage, n, '', bestFor(loc.id + '-' + seed), 'Code ' + seed); }).join(''); $('seed').value = S.seed != null ? S.seed : ''; }
   setStuds();
-}
-function renderTod() {
-  const opts = [['auto', 'Rally default'], ...Object.entries(TIMES).map(([k, v]) => [k, v.label])];
-  $('todRow').innerHTML = $('todRow2').innerHTML = opts.map(([k, l]) => `<button class="chip${S.time === k ? ' on' : ''}" data-t="${k}">${l}</button>`).join('');
 }
 let clsSel = CARS[S.car].cls;
 function renderCls() { $('clsRow').innerHTML = Object.entries(CLASSES).map(([k, c]) => `<button class="chip${clsSel === k ? ' on' : ''}" data-c="${k}">${c.name}</button>`).join(''); }
+// each car's own side view, from the same outline its body is built from, in its own paint
+function outline(c) {
+  const st = STYLES[c.style] || STYLES[{ ct: 'sedan', sp: 'coupe', ow: 'wedge', ka: 'buggy', mb: 'buggy', wk: 'van', st: 'trophy', fm: 'pickup', sf: 'super' }[c.cls]] || STYLES.sedan, k = 34, L = st.L * k, H = st.H * k, x = u => ((1 - u) * L).toFixed(1), y = v => (H - v * H).toFixed(1), P = a => a.map(p => x(p[0]) + ',' + y(p[1])).join(' '), r = st.r * k, w = u => `<circle cx="${x(u)}" cy="${(H - r * 0.94).toFixed(1)}" r="${r.toFixed(1)}" fill="#141414"/><circle cx="${x(u)}" cy="${(H - r * 0.94).toFixed(1)}" r="${(r * 0.55).toFixed(1)}" fill="#cfcabd"/>`, id = 'o' + CARS.indexOf(c);
+  return `<svg viewBox="-4 -4 ${L + 8} ${H + 8}" preserveAspectRatio="xMidYMax meet"><clipPath id="${id}"><polygon points="${P(st.body)}"/></clipPath><polygon points="${P(st.cabin)}" fill="#23282d"/><polygon points="${P(st.body)}" fill="${c.colors[0]}" stroke="#1a1917" stroke-width="1.6"/><g clip-path="url(#${id})"><rect x="0" y="${y(0.34)}" width="${L}" height="${H * 0.13}" fill="${c.colors[1]}"/><rect x="0" y="${y(0.2)}" width="${L}" height="${H * 0.05}" fill="${c.colors[2] || c.colors[1]}"/></g>${w(st.fu)}${w(st.ru)}</svg>`;
+}
 function renderCars() {
-  $('carList').innerHTML = CARS.map((c, i) => c.cls !== clsSel ? '' : `<button class="car${i === S.car ? ' on' : ''}" data-i="${i}"><span class="sw" style="background:linear-gradient(135deg,${c.colors[0]} 50%,${c.colors[1]} 50%)"></span><span><b>${c.name}</b><small>${CLASSES[c.cls].era} · ${c.drive || CLASSES[c.cls].drive}</small></span></button>`).join('');
+  $('clsName').innerHTML = `<span>${CLASSES[clsSel].name}</span><span>${CLASSES[clsSel].era}</span>`;
+  $('carList').innerHTML = CARS.map((c, i) => c.cls !== clsSel ? '' : `<button class="car${i === S.car ? ' on' : ''}" data-i="${i}">${outline(c)}<b>${c.name}</b><small>${CLASSES[c.cls].era} · ${c.drive || CLASSES[c.cls].drive}</small></button>`).join('');
 }
 function renderStats() {
   const c = CARS[S.car], k = CLASSES[c.cls], kw = k.kw * (c.kw || 1), mass = k.mass * (c.mass || 1), grip = k.grip * (c.grip || 1);
   const rows = [['Power', kw / 400, Math.round(kw * 1.341) + ' hp'], ['Weight', mass / 1300, Math.round(mass) + ' kg'], ['Power/weight', (kw / mass) / 0.36, (kw / mass * 1000 / 1000).toFixed(2)], ['Grip', (grip - 0.8) / 0.3, Math.round(grip * 100)], ['Top speed', estimateTop(c, k, c.cls) / 60, '≈' + Math.round(estimateTop(c, k, c.cls) * 3.6) + ' km/h']];
-  $('carStats').innerHTML = rows.map(([a, v, t]) => `<div class="stat"><span>${a}</span><i><s style="width:${clamp(v, 0.05, 1) * 100}%"></s></i><em>${t}</em></div>`).join('') + `<div class="stat"><span>Drive</span><span style="grid-column:span 2">${c.drive || k.drive} · ${k.gears === 1 ? 'single-speed electric' : k.gears + '-speed sequential'} · ${Math.round(classModel(c.cls).fwdBias * 100)}% front weight</span></div>`;
-}
-let camGroup = null;
-function renderCams() {
-  if (!$('camGroups')) return;
-  const all = is2D() ? ALL2D : CAMS, at = is2D() ? S.v2 : S.cam, groups = is2D() ? [...CAM_GROUPS, 'Flat map'] : CAM_GROUPS;
-  const g = groups.includes(camGroup) ? camGroup : all[at]?.group || 'Classic';
-  $('camGroups').innerHTML = groups.map(n => `<button class="chip${n === g ? ' on' : ''}" data-g="${n}">${n} <small>${all.filter(c => c.group === n).length}</small></button>`).join('');
-  $('camList').innerHTML = all.map((c, i) => c.group !== g ? '' : `<button class="chip${i === at ? ' on' : ''}" data-i="${i}">${esc(c.name)}</button>`).join('');
-  $('camNow').textContent = `${all[at].name} (${is2D() ? '2D view ' : ''}${at + 1} of ${all.length})`;
-}
-function renderQ() {
-  const opts = [['auto', 'Auto'], ...Object.entries(QUALITY).map(([k, v]) => [k, v.label])];
-  $('qRow').innerHTML = opts.map(([k, l]) => `<button class="chip${S.quality === k ? ' on' : ''}" data-q="${k}">${l}</button>`).join('');
-}
-function syncChips() {
-  for (const id of ['optVoice', 'pVoice']) $(id).classList.toggle('on', S.voice);
-  for (const id of ['optSound', 'pSound']) $(id).classList.toggle('on', S.sound);
-  $('optUnits').textContent = S.units === 'mph' ? 'mph' : 'km/h'; $('hUnit').textContent = S.units === 'mph' ? 'MPH' : 'KM/H';
+  $('carStats').innerHTML = rows.map(([a, v, t]) => `<div class="stat"><span>${a}</span><i><s style="width:${clamp(v, 0.05, 1) * 100}%"></s></i><em>${t}</em></div>`).join('') + `<div class="stat"><span>Drive</span><span style="grid-column:span 2">${c.drive || k.drive} · ${k.gears === 1 ? 'single-speed electric' : k.gears + '-speed sequential'} · ${Math.round(classModel(c.cls).fwdBias * 100)}% front weight</span></div>` + (S.liteCars && carMesh && carMesh.lite ? `<p class="ptxt">This car: ${carMesh.lite.before} parts drawn as ${carMesh.lite.after}.</p>` : '');
 }
 function renderSelInfo() {
-  const loc = LOCATIONS[S.loc];
-  const here = world.T && world.loc.id === loc.id;
-  const len = here ? ((world.finishS - world.startS) / 1000).toFixed(1) + ' km' : '';
-  // the trip meter: stage name, then distance and best time in seven-segment digits
-  const best = bestFor(stageKey()), km = here ? ((world.finishS - world.startS) / 1000).toFixed(2) : null;
+  const loc = LOCATIONS[S.loc], here = world.T && world.loc.id === loc.id, best = bestFor(stageKey()), km = here ? ((world.finishS - world.startS) / 1000).toFixed(2) : null;
   $('selInfo').innerHTML = `<b>${esc(loc.name)} · ${esc(stageName())}</b><div class="trip">${km ? `<em>${km}</em><span>km</span>` : ''}<em>${best ? fmt(best.t) : '-:--.--'}</em><span>best</span></div><div>${esc(CARS[S.car].name)} · ${esc(here ? world.loc.surface : loc.surface)}</div>`;
 }
 let loadTimer = 0;
 const scheduleLoad = () => { clearTimeout(loadTimer); loadTimer = setTimeout(loadStage, 220); };
+let menuTab = 'stage';
 $('tabs').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
+  const b = e.target.closest('button'); if (!b) return; menuTab = b.dataset.tab;
   for (const x of $('tabs').children) x.classList.toggle('on', x === b);
   for (const t of ['stage', 'champ', 'car', 'opts']) $('tab-' + t).hidden = t !== b.dataset.tab;
-  if (b.dataset.tab === 'champ') renderChamp(); goLabel();
+  if (b.dataset.tab === 'champ') renderChamp(); goLabel(); promptKey = '';
 });
+const sameList = () => { const i = document.activeElement; return i; };
 $('locList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const prev = S.loc; S.loc = +b.dataset.i; useReal(prev); S.stage = 0; S.seed = null; saveSettings(); renderMenu(); scheduleLoad(); });
-$('countyList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.county = +b.dataset.c; S.stage = 0; saveSettings(); renderStageList(); renderSelInfo(); scheduleLoad(); });
+$('countyList').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setCounty(+b.dataset.c); });
+$('ctyPrev').onclick = () => setCounty(S.county - 1); $('ctyNext').onclick = () => setCounty(S.county + 1);
 $('countyFind').addEventListener('input', () => renderCounties());
 $('stageList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.stage = +b.dataset.i; S.seed = null; saveSettings(); renderStageList(); renderSelInfo(); scheduleLoad(); });
 $('seed').addEventListener('change', () => { const v = parseInt($('seed').value, 10); if (isFinite(v) && v >= 0) { S.seed = v % 1e9; saveSettings(); renderStageList(); renderSelInfo(); scheduleLoad(); } });
-$('seed').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
-$('randBtn').addEventListener('click', () => { S.seed = 10000 + Math.floor(Math.random() * 89999); saveSettings(); renderStageList(); renderSelInfo(); scheduleLoad(); });
-for (const id of ['todRow', 'todRow2']) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.time = b.dataset.t; saveSettings(); renderTod(); if (!world.T) return; applyAtmosphere(); if (groundKey() !== stageGround) { if (state === 'menu') loadStage(); else showMsg('<small>GROUND AND GRIP CHANGE ON THE NEXT STAGE</small>', 1800); } });
+$('randBtn').addEventListener('click', () => { if ($('seedRow').hidden) return; S.seed = 10000 + Math.floor(Math.random() * 89999); saveSettings(); renderStageList(); renderSelInfo(); scheduleLoad(); });
 $('clsRow').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; clsSel = b.dataset.c; renderCls(); renderCars(); });
 $('carList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.car = +b.dataset.i; saveSettings(); renderCars(); renderStats(); renderSelInfo(); spawnCar(); });
-for (const id of ['modeRow', 'modeRow2', 'pMode']) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b && !building) setMode(b.dataset.m); });
-$('camGroups').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; camGroup = b.dataset.g; renderCams(); });
-$('camList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setCam(+b.dataset.i); });
-$('qRow').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  S.quality = b.dataset.q; saveSettings(); renderQ();
-  qKey = S.quality === 'auto' ? autoQ() : S.quality; Q = { ...QUALITY[qKey] }; autoSteps = 0;
-  prMax = prFor(Q); pr = prMax;
-  makePipeline(); setupShadow(); scheduleLoad();
-});
-$('optBlur').onclick = () => { S.blur = !S.blur; saveSettings(); $('optBlur').classList.toggle('on', S.blur); }; $('optBlur').classList.toggle('on', S.blur !== false);
-const toggle = (k) => { S[k] = !S[k]; saveSettings(); syncChips(); audio.voice = S.voice; audio.setMuted(!S.sound); if (!S.voice) audio.stopVoice(); };
-// ---- Settings > Sound: a level for every channel, the co-driver's voice, speed and timing
 S.snd = { ...SOUND_DEFAULTS, ...(S.snd || {}) }; audio.setMix(S.snd);
-const MIX = [['master', 'Master'], ['engine', 'Engine'], ['road', 'Tyres, gravel and road'], ['wind', 'Wind'], ['fx', 'Thumps, gear changes, impacts'], ['ui', 'Countdown and menu beeps'], ['voice', 'Co-driver']];
-function renderSound() {
-  const N = S.snd;
-  $('sndMix').innerHTML = MIX.map(([k, n]) => `<label for="snd_${k}">${n}</label><input type="range" id="snd_${k}" data-k="${k}" min="0" max="100" step="1" value="${Math.round(N[k] * 100)}"><output>${Math.round(N[k] * 100)}</output>`).join('');
-  const seg = (id, key, opts) => { $(id).innerHTML = opts.map(([v, l]) => `<button class="chip${N[key] === v ? ' on' : ''}" data-v="${v}">${l}</button>`).join(''); };
-  seg('sndCabin', 'cabin', [['auto', 'Follows the camera'], ['outside', 'Outside'], ['inside', 'Inside the car']]);
-  seg('sndRate', 'voiceRate', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]);
-  seg('sndNotes', 'notes', [['early', 'Calls early'], ['normal', 'Calls on time'], ['late', 'Calls late']]);
-  $('sndComp').classList.toggle('on', !!N.comp); $('sndHidden').classList.toggle('on', !!N.hidden);
-  const vs = audio.voices(); $('sndVoiceSel').innerHTML = '<option value="">Default voice</option>' + vs.map((v) => `<option${v.name === N.voiceName ? ' selected' : ''}>${v.name}</option>`).join('');
-}
-const sndSave = () => { saveSettings(); audio.setMix(S.snd); };
-$('sndMix').addEventListener('input', (e) => { const r = e.target; if (!r.dataset.k) return; S.snd[r.dataset.k] = r.value / 100; r.nextElementSibling.textContent = r.value; sndSave(); });
-for (const [id, key] of [['sndCabin', 'cabin'], ['sndRate', 'voiceRate'], ['sndNotes', 'notes']]) $(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.snd[key] = b.dataset.v; sndSave(); renderSound(); });
-$('sndComp').onclick = () => { S.snd.comp = !S.snd.comp; sndSave(); renderSound(); };
-$('sndHidden').onclick = () => { S.snd.hidden = !S.snd.hidden; sndSave(); renderSound(); };
-$('sndVoiceSel').onchange = () => { S.snd.voiceName = $('sndVoiceSel').value; sndSave(); audio.say('Voice check. Left three, long.', true); };
-$('sndTest').onclick = () => { audio.init(); audio.setMix(S.snd); audio.test(); };
-$('sndReset').onclick = () => { S.snd = { ...SOUND_DEFAULTS }; sndSave(); renderSound(); };
-try { window.speechSynthesis?.addEventListener?.('voiceschanged', renderSound); } catch (e) { /* no speech */ }
-renderSound();
-setupOffline(store);
-$('optVoice').onclick = $('pVoice').onclick = () => toggle('voice');
-$('optSound').onclick = $('pSound').onclick = () => toggle('sound');
-$('optUnits').onclick = () => { S.units = S.units === 'mph' ? 'kmh' : 'mph'; saveSettings(); syncChips(); };
+try { window.speechSynthesis?.addEventListener?.('voiceschanged', drawSets); } catch (e) { /* no speech */ }
+const off = setupOffline(store, () => { if (setTab === 'gam') { note(padFocus); } });
 $('goBtn').onclick = () => { if (building) return; if (champTab()) champGo(); else startRace(); };
-$('champBody').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'chDrop') { const sv = store.get('season', null); if (sv && !sv.done && !confirm('Abandon this season? Its points are lost.')) return; store.set('season', null); } else if (b.parentNode.id === 'chLen') { S.season = b.dataset.v; saveSettings(); } else if (b.parentNode.id === 'chLvl') { S.level = b.dataset.v; saveSettings(); renderLevel(); } renderChamp(); goLabel(); });
-const renderLevel = () => { $('lvlRow').innerHTML = [['off', 'No rivals'], ...Object.entries(LEVELS).map(([k, v]) => [k, v.name])].map(([k, l]) => `<button class="chip${S.level === k ? ' on' : ''}" data-v="${k}">${l}</button>`).join(''); };
-$('lvlRow').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.level = b.dataset.v; saveSettings(); renderLevel(); });
+$('champBody').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'chDrop') { const sv = store.get('season', null), drop = () => { store.set('season', null); renderChamp(); goLabel(); padSetFocus(padTop($('tab-champ'))); }; if (sv && !sv.done) ask('Abandon this season?', 'Its points are lost.', 'Abandon', 'Keep driving', drop); else drop(); return; }
+  if (b.parentNode.id === 'chLen') { S.season = b.dataset.v; saveSettings(); } else if (b.parentNode.id === 'chLvl') { S.level = b.dataset.v; saveSettings(); renderLevel(); } renderChamp(); goLabel(); });
 $('pResume').onclick = () => setPaused(false);
 $('pSettings').onclick = () => pauseSettings(true); $('pSetBack').onclick = () => pauseSettings(false);
-$('pRestart').onclick = () => { if (building) return; setPaused(false); startRace(); };
-$('pMenu').onclick = () => { if (!building) toMenu(); };
+$('pRestart').onclick = () => { if (building) return; ask('Start this stage again?', 'The clock goes back to zero.', 'Restart', 'Carry on', () => { setPaused(false); startRace(); }, { safe: false }); };
+$('pMenu').onclick = () => { if (!building) ask('Leave the stage?', champ ? 'This run is lost. The season is kept, and you can drive this stage again.' : 'This run is lost. Best times are kept.', 'Leave', 'Carry on', () => toMenu()); };
 $('pPhoto').onclick = () => { photo = true; $('pause').hidden = true; $('photoHint').hidden = false; $('hud').classList.add('off'); photoReset(); };
 $('rRetry').onclick = () => startRace();
 $('rNext').onclick = () => { if (champLast) { if (champ.done) { toMenu(); return; } champGo(); return; } if (isWVI()) S.stage = (S.stage + 1) % WVI.length; else if (isWV()) { if (++S.stage >= WV[S.county].stages.length) { S.stage = 0; S.county = (S.county + 1) % WV.length; } } else if (S.seed != null) S.seed = 10000 + Math.floor(Math.random() * 89999); else S.stage = (S.stage + 1) % LOCATIONS[S.loc].stages.length; saveSettings(); $('results').hidden = true; toMenu(); loadStage().then(() => startRace()); };
@@ -1652,18 +1641,19 @@ $('hPause').onclick = () => setPaused(true);
   hc.addEventListener('pointerdown', () => { camLong = false; clearTimeout(camHold); camHold = setTimeout(() => { camLong = true; firstView(); }, 650); });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) hc.addEventListener(ev, () => clearTimeout(camHold));
   hc.onclick = () => { if (camLong) { camLong = false; return; } onKey('KeyC'); }; }
-// Settings > Reset: everything back as it was the first time the game opened (best times, ghosts and downloaded data stay)
-$('resetAll').onclick = () => {
-  if (!confirm('Reset every setting to its default? Your best times, ghosts and downloaded stages are kept.')) return;
-  try { for (const k of Object.keys(localStorage)) if (k.startsWith('apexrallybeta.') && !/^apexrally\.(best\.|ghostKeys|offline|season)/.test(k)) localStorage.removeItem(k); } catch (e) {}
-  location.reload();
-};
-$('firstView').onclick = () => { firstView(); renderCams(); };
-const liteLabel = () => { $('liteCars').textContent = S.liteCars ? 'Light versions: On' : 'Light versions: Off'; $('liteCars').classList.toggle('on', !!S.liteCars); $('liteInfo').textContent = carMesh && carMesh.lite && S.liteCars ? `This car: ${carMesh.lite.before} parts drawn as ${carMesh.lite.after}.` : ''; };
-$('liteCars').onclick = async () => { S.liteCars = !S.liteCars; saveSettings(); await spawnCar(); liteLabel(); };
-liteLabel();
-document.addEventListener('visibilitychange', () => { if (document.hidden && (state === 'race' || state === 'countdown')) setPaused(true); });
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); texelU.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr)); });
+
+// ---------------- the save as a piece of text ----------------
+async function squeeze(text, back) { const T = back ? 'DecompressionStream' : 'CompressionStream'; if (!window[T]) return text; const by = back ? Uint8Array.from(atob(text), c => c.charCodeAt(0)) : new TextEncoder().encode(text), r = new Response(new Blob([by]).stream().pipeThrough(new window[T]('deflate-raw'))); if (back) return r.text(); const b = new Uint8Array(await r.arrayBuffer()); let o = ''; for (let i = 0; i < b.length; i += 8192) o += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(o); }
+async function saveOut() { const o = {}; try { for (const k of Object.keys(localStorage)) if (k.startsWith('apexrallybeta.') && !/\.(starting|offline)$/.test(k)) o[k.slice(14)] = localStorage.getItem(k); } catch (e) { /* blocked */ } const code = (window.CompressionStream ? 'ARB1:' : 'ARB0:') + await squeeze(JSON.stringify(o)); const f = async () => { try { await navigator.clipboard.writeText(code); $('askP').textContent = 'Copied. Paste it somewhere safe.'; } catch (e) { $('askX').select(); try { document.execCommand('copy'); $('askP').textContent = 'Copied. Paste it somewhere safe.'; } catch (x) { $('askP').textContent = 'Select the text and copy it.'; } } }; f.keep = true; ask('Save code', 'Best times, ghosts, season and settings.', 'Copy', 'Done', f, { text: code, safe: false }); }
+function saveIn() { const f = async v => { try { v = v.trim(); if (!/^ARB[01]:/.test(v)) throw 0; const o = JSON.parse(v[3] === '1' ? await squeeze(v.slice(5), true) : v.slice(5)); if (!o || typeof o !== 'object' || !o.settings) throw 0; for (const [k, t] of Object.entries(o)) if (typeof t === 'string' && /^(settings|season|ghostKeys|noask|asked|lastq|moved|best\.[\w.-]+)$/.test(k)) { JSON.parse(t); localStorage.setItem('apexrallybeta.' + k, t); } location.reload(); } catch (e) { $('askP').textContent = 'That is not a whole Apex Rally Beta code. Nothing was changed.'; } }; f.keep = true; ask('Restore from a code', 'Paste the code. It takes the place of what is saved here.', 'Restore', 'Cancel', f, { text: '', safe: false }); $('askX').focus(); }
+const INFO = () => `<h2>What drives the car</h2><p>${countParameters(Object.keys(CLASSES), Object.keys(STYLES))} tuned values drive the physics: air density by altitude, quadratic and sideways aero drag, rolling resistance and loose-surface plowing, engine braking, turbo lag, active centre and limited-slip differentials, weight distribution, progressive springs, bump and rebound damping, anti-roll bars, Ackermann steering, toe and camber, tyre load sensitivity, relaxation, temperature and wear, loose road edges and ice or mud patches, brake bias, heat and fade, damage, and hill hold.</p><p>Every category has its own engine, built cylinder by cylinder in its real firing order (inline 3, 4, 5 and 6, flat-4, V6, cross-plane V8, V10, diesels and electric), ringing through its own exhaust.</p><h4>Drawing</h4><p>${renderer.backend.isWebGPUBackend ? 'Rendering with WebGPU.' : S.renderer === 'webgl' ? 'Rendering with WebGL 2, as chosen.' : 'Rendering with WebGL 2, because this browser doesn’t offer WebGPU.'} ${world.gpu && world.gpu.ok ? `WebGPU compute is on (${esc(world.gpu.name)}).` : 'Stages are built in JavaScript.'} Last terrain build: ${Math.round(world.terrainMs || 0)} ms. Picture: ${Math.round(innerWidth * pr)} × ${Math.round(innerHeight * pr)}.</p>`;
+const CREDITS = `<h2>Credits</h2><h4>Produced by Jack Orville Rose Jr</h4><h4>Roads</h4><p>Real roads from OpenStreetMap. Map data © OpenStreetMap contributors, under the Open Database License: openstreetmap.org/copyright. Hills, scenery and traffic are generated.</p><h4>Photographed surfaces, leaves and bark</h4><p>Poly Haven and ambientCG, CC0. Some leaves and bark by Daniel Greenheck (EZ-Tree), MIT.</p><h4>Vehicles</h4><p>Street, Sports, Open-wheel, Kart, Motorbike, Service, Stadium Truck, Farm and Sci-fi cars are free 3D models: Kenney (kenney.nl, CC0 and MIT), Kay Lousberg (KayKit, CC0), Quaternius (CC0), Cesium Milk Truck by Cesium (CC BY 4.0), Car Concept by Eric Chadwick / Darmstadt Graphics Group (CC BY 4.0), Toy Car by Guido Odendahl and Eric Chadwick (CC0), Truck Town meshes by Godot Engine contributors (MIT). The full list is in models/CREDITS.txt.</p><h4>Film looks</h4><p>Lemo-Opuscar by Lemomo (LemoLab), adapted as a live filter: style documents CC BY-NC 4.0, code MIT.</p><h4>Engine and lettering</h4><p>three.js, MIT. Barlow and DSEG, SIL Open Font License.</p><p>Everything else, and every licence, is in LICENSES.txt beside the game. Sponsors and drivers are invented.</p>`;
+const CONTROLS = () => `<h2>Controls</h2><div class="keys">${[['KeyW', 'Throttle, also ↑'], ['KeyS', 'Brake, hold to reverse, also ↓'], ['KeyA', 'Steer left, also ←'], ['KeyD', 'Steer right, also →'], ['Space', 'Handbrake'], ['KeyV', 'Next camera, with Shift the previous one (325 views in 3D, including the TV drone; 2D has the same 325 plus 6 flat ones)'], ['Digit0', 'Back to the first view, also Home'], ['BracketLeft', 'Previous film look'], ['BracketRight', 'Next film look'], ['KeyT', 'Switch between 3D and 2D'], ['KeyR', 'Reset to road (+5 s)'], ['Escape', 'Pause, also P'], ['KeyH', 'Hide the readouts'], ['KeyF', 'Show the frame rate'], ['KeyE', 'Shift up (manual gears)'], ['KeyQ', 'Shift down'], ['KeyL', 'Headlights'], ['KeyI', 'Wipers'], ['KeyJ', 'Change a punctured tyre (stopped)'], ['KeyB', 'Look back (hold)'], ['KeyK', 'Cutaway: see the cockpit, boot and engine bay']].map(([k, t]) => `<kbd>${capOf(k)}</kbd><span>${t}</span>`).join('')}</div><h4>Controller</h4><div class="keys">${Object.entries(PADNAMES).map(([k, n]) => `<kbd>${NAMES[brand()][padMap()[k]] || { 12: 'D-pad up', 13: 'D-pad down', 14: 'D-pad left', 15: 'D-pad right' }[padMap()[k]] || ['Cross', 'Circle', 'Square', 'Triangle'][padMap()[k]] || padMap()[k]}</kbd><span>${n}</span>`).join('')}<kbd>Sticks</kbd><span>Steer with the left, look with the right</span></div><h4>Replays</h4><p>A pause · LT / RT rewind / forward · D-pad left / right slower / faster · B exit</p><h4>Photo mode</h4><p>Left stick move · right stick look · LT / RT down / up · LB / RB roll · X camera mode · Y reset camera · D-pad down cutaway · View show or hide help · B exit. With a mouse or a finger: drag to orbit, scroll or pinch to zoom.</p>`;
+function titleGo() { if ($('title').hidden) return; $('title').hidden = true; $('menu').hidden = false; audio.init(); audio.setMuted(!S.sound); padSetFocus(dev === 'mouse' || dev === 'touch' ? null : padStart($('menu'))); promptKey = ''; }
+$('title').addEventListener('click', titleGo);
+
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveSettings(); if (document.hidden && (state === 'race' || state === 'countdown')) setPaused(true); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); const k = pr / prMax; prMax = prFor(Q); pr = prMax * k; renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); touchLook(); texelU.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr)); });
 
 // keep the player's choices across a republish
 window.claude?.hot?.snapshot?.(() => ({ ...S }));
@@ -1672,7 +1662,7 @@ async function start(data) {
   if (data && typeof data === 'object') for (const k of Object.keys(S)) if (k in data) S[k] = data[k];
   if (!CARS[S.car]) S.car = 0; if (!LOCATIONS[S.loc]) S.loc = 0; if (!CAMS[S.cam]) S.cam = 0; if (!ALL2D[S.v2]) S.v2 = 0; delete S.cam2; if (S.mode !== '2d') S.mode = '3d';
   applyMode();
-  $('modelInfo').textContent = `${countParameters(Object.keys(CLASSES), Object.keys(STYLES))} tuned values drive the physics: air density by altitude, quadratic and sideways aero drag, rolling resistance and loose-surface plowing, engine braking, turbo lag, active centre and limited-slip differentials, weight distribution, progressive springs, bump and rebound damping, anti-roll bars, Ackermann steering, toe and camber, tyre load sensitivity, relaxation, temperature and wear, loose road edges and ice or mud patches, brake bias, heat and fade, damage, and hill hold.`;
+  if (0) `${countParameters(Object.keys(CLASSES), Object.keys(STYLES))} tuned values drive the physics: air density by altitude, quadratic and sideways aero drag, rolling resistance and loose-surface plowing, engine braking, turbo lag, active centre and limited-slip differentials, weight distribution, progressive springs, bump and rebound damping, anti-roll bars, Ackermann steering, toe and camber, tyre load sensitivity, relaxation, temperature and wear, loose road edges and ice or mud patches, brake bias, heat and fade, damage, and hill hold.`;
   bootProg(0.03, 'Loading real county roads');
   await loadWVIndex();
   if (isWV() && !WV) S.loc = 0;
@@ -1684,10 +1674,7 @@ async function start(data) {
   clsSel = CARS[S.car].cls;
   bootProg(0.04, 'Starting the WebGPU renderer');
   await renderer.init();
-  const webgpu = !!renderer.backend.isWebGPUBackend;
-  $('rendInfo').textContent = webgpu ? 'Rendering with WebGPU.' : S.renderer === 'webgl' ? 'Rendering with WebGL 2, as chosen.' : "Rendering with WebGL 2, because this browser doesn't offer WebGPU.";
-  $('rendRow').innerHTML = [['webgpu', 'WebGPU'], ['webgl', 'WebGL 2']].map(([k, l]) => `<button class="chip${S.renderer === k ? ' on' : ''}" data-r="${k}">${l}</button>`).join('');
-  $('rendRow').onclick = e => { const b = e.target.closest('button'); if (!b || b.dataset.r === S.renderer) return; S.renderer = b.dataset.r; saveSettings(); location.reload(); };
+  const webgpu = !!renderer.backend.isWebGPUBackend; touchLook(); grade(); accLook(); window.RallyGlare = S.glare ?? 1; $('hFps').hidden = !S.showFps;
   bootProg(0.06, 'Checking for WebGPU compute');
   world.gpu = await Promise.race([initGPU(), new Promise(r => setTimeout(() => r(null), 4000))]);
   bootProg(0.1, 'Building car'); await dressReady;
@@ -1697,14 +1684,13 @@ async function start(data) {
   try { await document.fonts?.load('800 italic 40px "Barlow Condensed"'); } catch (e) {}
   await loadStage();
   booted = true;
-  bootProg(1, 'Waiting for the PIN');
-  await pinReady;
+  bootProg(1, 'Ready');
   renderMenu();
-  state = 'menu';
-  $('menu').hidden = false;
-  $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 500);
+  state = 'menu'; store.set('starting', 0);
+  $('title').hidden = false; padSetFocus(null);
+  $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 260);
   window.__apex = { world, get veh() { return veh; }, get lights() { return lightsSet; }, get tyreT() { return tyreT; }, input, startRace, get state() { return state; }, renderer, camera, scene, get pipeline() { return pipeline; }, webgpu, setQ: k => { S.quality = k; },
     advance(sec, draw = true, h = 1 / 60) { manual = true; const n = Math.round(sec / h); for (let i = 0; i < n; i++) tick(h, false); if (draw) tick(h, true); },
-    resume() { manual = false; }, setCamForTest: i => setCam(i), goTo(i) { carIdx = i; resetCar(0); if (race) race.s = world.S[i]; rig.init = false; noteIdx = Math.max(0, world.notes.findIndex(n => n.s > world.S[i] - 5)); }, pickCar: i => { S.car = i; return spawnCar(); }, set interp(v) { ip.disabled = !v; }, look: v => { testLook = v; }, get carMesh() { return carMesh; }, camName: i => CAMS[i].name, setMode, flat, sun, get race() { return race; }, get field() { return field; }, get champ() { return champ; }, champGo, showResults, initGPU };
+    resume() { manual = false; }, setCamForTest: i => setCam(i), goTo(i) { carIdx = i; resetCar(0); if (race) race.s = world.S[i]; rig.init = false; noteIdx = Math.max(0, world.notes.findIndex(n => n.s > world.S[i] - 5)); }, pickCar: i => { S.car = i; return spawnCar(); }, set interp(v) { ip.disabled = !v; }, look: v => { testLook = v; }, get carMesh() { return carMesh; }, S, SETS, get Q() { return Q; }, get pr() { return pr; }, titleGo, ask, drawSets, change, padUI, get focus() { return padFocus; }, menuKey, LOCATIONS, CARS, useReal, loadStage, spawnCar, get building() { return building; }, toMenu, finishRace, audio, REAL, resetCar, refreshQ, camName: i => CAMS[i].name, setMode, flat, sun, get race() { return race; }, get field() { return field; }, get champ() { return champ; }, champGo, showResults, initGPU };
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});

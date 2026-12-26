@@ -6,13 +6,14 @@ import * as THREE from 'three/webgpu';
 import { texture, uv, vec3, vec4, float, attribute, normalWorld, cameraViewMatrix, normalize, uniform, sin, positionWorld, smoothstep, time as clock } from 'three/tsl';
 import { makeCanvas } from './util.js';
 import { loadBitmap } from './surfaces.js';
+import { treeModels } from './flora.js';
 
 // photograph, metres it covers, roughness, metalness
 const MAT = { plaster: ['plaster', 3, 0.9, 0], stone: ['wallstone2', 2.6, 0.92, 0], brick: ['brick', 2.2, 0.9, 0], plank: ['plank', 2.4, 0.86, 0], grey: ['greywood', 2.2, 0.9, 0], tile: ['rooft', 2.6, 0.75, 0], slate: ['slab', 2.4, 0.6, 0], tin: ['corr', 2.4, 0.5, 0.4], conc: ['conc', 4, 0.88, 0], ashlar: ['stone', 3.2, 0.8, 0], rock: ['cliff', 9, 0.92, 0], lava: ['ballast', 5, 0.9, 0], snow: ['wsnow', 6, 0.7, 0], ice: ['ice2', 3.5, 0.12, 0], thatch: ['thatch2', 2.4, 0.95, 0], sand: ['wsand', 3, 0.95, 0], bark: ['leaf/b_oak', 2.4, 0.95, 0], paint: [null, 1, 0.42, 0], metal: [null, 1, 0.35, 0.8], gold: [null, 1, 0.28, 1], glass: [null, 1, 0.08, 0], lamp: [null, 1, 0.5, 0], glow: [null, 1, 1, 0], cloth: [null, 1, 0.85, 0], beam: [null, 1, 1, 0] };
 const maps = new Map();
 export async function evened(name) {
   if (maps.has(name)) return maps.get(name);
-  const [cb, nb] = await Promise.all([loadBitmap(name + '_c.webp'), name.startsWith('leaf/') ? null : loadBitmap(name + '_n.webp')]), N = 512;
+  const [cb, nb] = await Promise.all([loadBitmap('s/' + name + '_c.webp'), name.startsWith('leaf/') ? null : loadBitmap('s/' + name + '_n.webp')]), N = 512;
   const mk = (b, even) => { const cv = makeCanvas(N, N), c = cv.getContext('2d', { willReadFrequently: true }); if (b) c.drawImage(b, 0, 0, N, N); else { c.fillStyle = even ? '#bbb' : '#8080ff'; c.fillRect(0, 0, N, N); }
     const im = c.getImageData(0, 0, N, N), d = im.data; if (even) { let m = 0; for (let k = 0; k < d.length; k += 4) m += (d[k] * 0.3 + d[k + 1] * 0.55 + d[k + 2] * 0.15); m /= N * N; const mr = [0, 0, 0]; for (let k = 0; k < d.length; k += 4) { mr[0] += d[k]; mr[1] += d[k + 1]; mr[2] += d[k + 2]; } for (let j = 0; j < 3; j++) mr[j] /= N * N; for (let k = 0; k < d.length; k += 4) { const l = (d[k] * 0.3 + d[k + 1] * 0.55 + d[k + 2] * 0.15) / m; for (let j = 0; j < 3; j++) d[k + j] = Math.min(255, (l * 0.55 + d[k + j] / Math.max(4, mr[j]) * 0.45) * 188); } }
     else for (let k = 0; k < d.length; k += 4) { const x = d[k] / 127.5 - 1, y = d[k + 1] / 127.5 - 1; d[k + 2] = 127.5 + 127.5 * Math.sqrt(Math.max(0, 1 - x * x - y * y)); }
@@ -41,6 +42,9 @@ export class Mason {
   lathe(m, x, y, z, prof, col, seg = 24, half = 6.2832) { return this.geo(m, new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), seg, 0, half), x, y, z, col); }
   // a beam between two points
   bar(m, a, b, w, col, d = w) { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), yaw = Math.atan2(b[0] - a[0], b[2] - a[2]), pit = -Math.asin((b[1] - a[1]) / L); const g = new THREE.BoxGeometry(w, d, L); g.applyMatrix4(new THREE.Matrix4().makeRotationX(pit)); return this.geo(m, g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, col, 0, yaw, 0); }
+  limb(m, a, b, r0, r1, col) { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(), g = new THREE.CylinderGeometry(r1, r0, L, 9, 1, true); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); return this.geo(m, g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, col); }
+  // a clump of real leaves, drawn with the trees
+  leaves(x, y, z, s, col) { const p = new THREE.Vector3(x, y, z).applyMatrix4(this.M); (this.leafy || (this.leafy = [])).push([p.x, p.y - s * 0.6, p.z, x * 3.1, s, s * 0.8, 1, col]); return this; }
   // a solid from an outline (x, y), d deep
   slab(m, pts, x, y, z, d, col, ry = 0, holes = []) { const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1]))); for (const h of holes) s.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], p[1])))); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 10 }); g.translate(0, 0, -d / 2); return this.geo(m, g, x, y, z, col, 0, ry, 0); }
   // a roof with two slopes, ridge along z, with real eaves and thickness
@@ -64,6 +68,7 @@ export class Mason {
   async meshes(w) {
     const g = new THREE.Group(), add = async (out, parent) => {
       for (const [name, A] of Object.entries(out)) { const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(A.p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(A.n, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(A.c, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(A.uv, 2)); G.computeBoundingSphere(); const m = new THREE.Mesh(G, await material(name, w)); m.castShadow = name !== 'glow' && name !== 'lamp' && name !== 'beam'; m.receiveShadow = true; m.userData.solid = true; parent.add(m); } };
+    if (this.leafy) { const B = treeModels('bush', { detail: 1 }), bc = new THREE.Color('#6a7e44'); w.treeMesh(B.near, this.leafy.map(l => { const c = new THREE.Color(l[7]); return [l[0], l[1], l[2], l[3], l[4], l[5], l[6], c.r / bc.r, c.g / bc.g, c.b / bc.b]; }), w.treeMaterial('back')); }
     await add(this.out, g); for (const q of this.moving) { const p = new THREE.Group(), i = new THREE.Group(); p.applyMatrix4(q.M); p.add(i); await add(q.m.out, i); q.g = i; g.add(p); } return g;
   }
 }

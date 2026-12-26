@@ -11,6 +11,7 @@ import { groundAtlas, makePNoise, buildingTextures, addBuilding } from './scener
 import { treeModels, foliageAtlas, prepareFlora, CELL, LUM } from './flora.js';
 import { groundSet } from './surfaces.js';
 import { FLORA } from './region.js';
+import { evened } from './mason.js';
 import { planLandmarks, buildLandmarks, moveLandmarks } from './landmarks.js';
 import { dressRoad, gantry as timingArch } from './roadside.js';
 
@@ -83,7 +84,7 @@ export class World {
     this.bare = loc.surface === 'snow' ? 0 : clamp(0.95 - (loc.grass.density || 0) * 0.75, 0.12, 0.8);
 
     progress(0.02, 'Loading the ground');
-    this.surf = await groundSet(loc.id, quality.tex || 512, quality.aniso || 4); await prepareFlora(quality.aniso || 4);
+    this.surf = await groundSet(loc.id, quality.tex || 512, quality.aniso || 4); await prepareFlora(quality.aniso || 4, (quality.tex || 512) <= 512); this.wallTex = await evened('wallstone2');
     progress(0.04, 'Surveying the route');
     if (route) this.routePath(route); else this.genPath(rng);
     await pause();
@@ -1229,11 +1230,10 @@ export class World {
         // a wall: one block per span, a little uneven along its top
         const g = new THREE.BoxGeometry(0.5, 1, 1); g.translate(0, 0.5, 0); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
         // stones a hand or two across, dark in the joints between them
-        const { detail, relief } = groundAtlas(Math.min(8, this.aniso)), wp = positionWorld, wallMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.15 });
-        const sA = texture(detail, wp.xz.add(wp.y).div(1.1)).b, sB = texture(detail, vec2(wp.x.add(wp.z), wp.y).div(0.47)).g, st = sA.mul(sB).mul(4);
-        wallMat.colorNode = vec4(vec3(st.mul(st).mul(0.4).add(st.mul(0.1))), 1);
-        wallMat.emissiveNode = c3(col(loc.col.rock)).mul(st.mul(st).mul(0.4).add(st.mul(0.1))).mul(this.fillNode());
-        { const rr = texture(relief, vec2(wp.x.add(wp.z), wp.y).div(0.47)).xy.sub(0.5).mul(3); wallMat.normalNode = normalize(cameraViewMatrix.mul(vec4(normalize(normalWorld.add(vec3(rr.x, rr.y, rr.x.negate()))), 0)).xyz); }
+        const { relief } = groundAtlas(Math.min(8, this.aniso)), wp = positionWorld, wallMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.15 });
+        const wt = this.wallTex, st = mix(texture(wt.c, vec2(wp.x.add(wp.z), wp.y).div(1.9)).rgb, texture(wt.c, wp.xz.div(1.9)).rgb, smoothstep(0.5, 0.75, normalWorld.y)).mul(1.5);
+        wallMat.colorNode = vec4(st, 1); wallMat.emissiveNode = c3(col(loc.col.rock)).mul(st).mul(this.fillNode());
+        { const rr = texture(wt.n, vec2(wp.x.add(wp.z), wp.y).div(1.9)).xy.sub(0.5).mul(2.2); wallMat.normalNode = normalize(cameraViewMatrix.mul(vec4(normalize(normalWorld.add(vec3(rr.x, rr.y, rr.x))), 0)).xyz); }
         const im = new THREE.InstancedMesh(g, wallMat, spans.length), base = col(loc.col.rock);
         spans.forEach(([a, b], k) => {
           d.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = d.length(); q.setFromUnitVectors(Z, d.normalize());
@@ -1448,7 +1448,7 @@ export class World {
     // unlit material with its own cheap lighting: no per-blade shadow lookups
     const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, reflectivity: 0, alphaTest: 0.42 }); // reflectivity 0: otherwise the blades are multiplied by the sky's reflection and come out black
     mat.positionNode = vec3(w.x, m.x.sub(0.04), w.y).add(lp);
-    const gt = texture(foliageAtlas(), uv()).bias(-0.7), patch = texture(groundAtlas(4).detail, w.div(61).add(vec2(0.37, 0.71))).a, gcol = mix(c3(col(this.loc.grass.base)).mul(0.9), c3(col(this.loc.grass.tip)), p.y.mul(0.72).add(patch.sub(0.5).mul(0.9)).clamp(0, 1)).mul(fract(rnd.mul(11.7)).mul(0.44).add(0.78)).mul(gt.rgb).mul(0.9 / LUM.tuft);
+    const gt = texture(foliageAtlas(), uv()).bias(-0.7), patch = texture(groundAtlas(4).detail, w.div(61).add(vec2(0.37, 0.71))).a, gcol = mix(c3(col(this.loc.grass.base).lerp(col(this.loc.col.g1), 0.55)).mul(1.05), c3(col(this.loc.grass.tip).lerp(col(this.loc.col.g2), 0.3)), p.y.mul(0.72).add(patch.sub(0.5).mul(0.9)).clamp(0, 1)).mul(fract(rnd.mul(11.7)).mul(0.44).add(0.78)).mul(gt.rgb).mul(0.9 / LUM.tuft);
     const bk = varying(this.bakeNode(w)); // shade from the hills and the trees, and less sky in the hollows
     mat.colorNode = vec4(gcol.mul(this.grassAmbC.mul(bk.b.mul(0.5).add(0.5)).add(this.grassSun.mul(p.y.mul(0.55).add(0.45)).mul(bk.r.mul(bk.g).mul(varying(this.cloudNode(w))).mul(0.9).add(0.1)))), gt.a.mul(min(varying(dist).div(40).add(1), 1.8)));
     mat.userData.extra = [tex];

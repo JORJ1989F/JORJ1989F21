@@ -177,7 +177,7 @@
     const bolt = new K.Group(); bolt.visible = false; root.add(bolt); for (let i = 0; i < 9; i++) K.M(K.box(0.6, 26, 0.6), K.basic(0xf4f2ff), 0, 0, 0, bolt);
     let flashEl = null, lightningNext = 6, audio = null;
     const flash = (str) => { try { if (!flashEl) { flashEl = document.createElement('div'); flashEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;background:#e8ecff;opacity:0;transition:opacity .08s'; document.body.appendChild(flashEl); }
-      flashEl.style.opacity = String(str); setTimeout(() => { flashEl.style.opacity = '0'; }, 70); setTimeout(() => { flashEl.style.opacity = String(str * 0.6); setTimeout(() => { flashEl.style.opacity = '0'; }, 60); }, 170); } catch (e) { /* no page */ } };
+      str *= G.RallyFlash ?? 1; flashEl.style.opacity = String(str); setTimeout(() => { flashEl.style.opacity = '0'; }, 70); setTimeout(() => { flashEl.style.opacity = String(str * 0.6); setTimeout(() => { flashEl.style.opacity = '0'; }, 60); }, 170); } catch (e) { /* no page */ } };
     const thunder = (delay, loud) => { try { const A = G.AudioContext || G.webkitAudioContext; if (!A) return; audio = audio || new A(); if (audio.state !== 'running') return;
       const n = audio.sampleRate * 3.2, buf = audio.createBuffer(1, n, audio.sampleRate), d = buf.getChannelData(0); let b = 0; for (let i = 0; i < n; i++) { b = b * 0.985 + (Math.random() * 2 - 1) * 0.15; d[i] = b * Math.pow(1 - i / n, 1.6) * (i < 4000 ? i / 4000 : 1); }
       const src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(); f.type = 'lowpass'; f.frequency.value = 260; g.gain.value = loud; src.buffer = buf; src.connect(f).connect(g).connect(audio.destination); src.start(audio.currentTime + delay); } catch (e) { /* no sound */ } };
@@ -196,7 +196,7 @@
       const r = [e[0], e[1], e[2]], u = [e[4], e[5], e[6]], fov = (cam.fov || 60) * Math.PI / 180, asp = cam.aspect || innerWidth / innerHeight;
       const x = (s0[0] * r[0] + s0[1] * r[1] + s0[2] * r[2]) / dot / Math.tan(fov / 2) / asp, y = (s0[0] * u[0] + s0[1] * u[1] + s0[2] * u[2]) / dot / Math.tan(fov / 2);
       const px = (x * 0.5 + 0.5) * innerWidth, py = (0.5 - y * 0.5) * innerHeight, cx = innerWidth / 2, cy = innerHeight / 2;
-      glareEl.style.opacity = String(power * (o.forest ? 1 : 0.8));
+      glareEl.style.opacity = String(power * (o.forest ? 0.42 : 0.3) * (G.RallyGlare ?? 1));
       for (const el of glareEl.children) { if (el.dataset.g) { const k = +el.dataset.g; el.style.left = (px + (cx - px) * k * 2) + 'px'; el.style.top = (py + (cy - py) * k * 2) + 'px'; } else { el.style.left = px + 'px'; el.style.top = py + 'px'; } if (el.dataset.r != null) el.style.transform = `rotate(${(S.t * 1.5) % 360}deg)`; }
     } catch (x) { /* no page */ } };
     const L = {
