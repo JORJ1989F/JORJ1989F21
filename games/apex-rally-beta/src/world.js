@@ -1286,7 +1286,7 @@ export class World {
   buildTraffic(rng) {
     const hw = this.hw, L = this.S[this.n - 1], models = trafficModels();
     const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.25 });
-    mat.emissiveNode = attribute('aGlow', 'vec3').mul(this.nightU);
+    { const f = float(1).sub(max(dot(normalWorld, normalize(cameraPosition.sub(positionWorld))), 0)); mat.envMapIntensity = 1.3; mat.emissiveNode = attribute('aGlow', 'vec3').mul(this.nightU.add(0.1)).add(vec3(0.05).add(vec3(0.85).mul(f.mul(f).mul(f))).mul(this.fillNode())); } // a dark car in the shade still shows its edges and its lamps
     const PAL = ['#b11a1a', '#1d3f8a', '#f2f2f2', '#1b1b1b', '#8b8f95', '#c9c9c9', '#2c6b3a', '#d8b23a', '#6b1d3a', '#3a5f8a', '#efefef', '#5a5f66'];
     const TRUCK = ['#ffffff', '#ffffff', '#e8e8e8', '#b8bcc2', '#1d3f8a', '#b11a1a'];
     // who drives where: oncoming traffic spreads over the whole run; same-direction traffic starts ahead of the start line

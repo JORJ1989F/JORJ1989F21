@@ -78,6 +78,97 @@ The style is a rally road book, because that is the object a co-driver really ho
 
 Measured with `tools/sizes.py`: every file the page asked for, with text counted as GitHub Pages sends it (gzip).
 
+### The 29 graphics settings
+
+1. **Graphics level**: Sets the rows below together. Changing one of them by hand shows Custom. In the middle of a stage the scenery is rebuilt and you are put back on the road where you were.
+2. **Resolution**: How many pixels are drawn. More is sharper; fewer is faster.
+3. **Automatic resolution**: After a slow stage the next one is drawn with fewer pixels, and after a fast one with more. Never in the middle of a stage.
+4. **Frame rate limit**: A lower limit keeps a laptop cool and its battery full.
+5. **Show frame rate**: Frames a second, in the corner. The F key does the same.
+6. **Renderer**: WebGPU is newer and usually faster. WebGL 2 runs everywhere. Changing it reloads the page and ends the stage you are driving.
+7. **Smooth edges**: Takes the steps out of slanted lines.
+8. **Surface photographs**: The size of the pictures on the ground, the road and the rock.
+9. **Sharpness at angles**: Keeps the road crisp far ahead.
+10. **Tree detail**: How many branches and boughs a tree near the road has.
+11. **Detail distance**: How far away the light tree models take over.
+12. **Woods beyond the course**: The forest on the hillsides, where no car can reach.
+13. **Grass**: Blades around the car.
+14. **Undergrowth**: How far ferns, flowers and bushes are drawn.
+15. **Sun shadows**: Sharper shadows that reach farther.
+16. **Tree shadows**: Leaves that throw a moving shadow, or a soft shade painted on the ground.
+17. **Shade in corners**: Soft dark where things meet: under the car, between stones, along walls.
+18. **Reflections**: How strongly paint, glass and wet road mirror the sky.
+19. **Glow**: Light that spills from lamps, sun and lava.
+20. **Sun glare and rays**: What a low sun does to the lens.
+21. **Clouds**: Plain, or with a lit side and a shaded side.
+22. **Dust and spray**: How much the wheels throw up.
+23. **Rain and snow in the air**: How many drops and flakes are drawn. The grip is the same either way.
+24. **Speed blur**: The edges of the picture streak at speed; the car and the road ahead stay sharp.
+25. **Brightness**: Lifts or lowers the whole picture. 100% is neutral.
+26. **Contrast**: The distance between dark and light.
+27. **Colour strength**: From grey to vivid.
+28. **Dark corners**: A slight shade towards the edges, as a lens has.
+29. **Film look**: 99 film styles from Lemo-Opuscar by Lemomo (LemoLab), adapted as a live filter: github.com/lemomo-ai/lemo-opuscar. Style documents CC BY-NC 4.0, code MIT.
+
+### The other settings
+
+- **Rivals** (Stage page): Eleven drivers set times on every stage. This is how quick they are.
+- **Time and weather** (Stage page): Each rally has an hour and a sky of its own. Pick another to drive it at night, in snow, or in a storm. Rain, snow and seasons change the grip.
+- **Picture** (Stage page): 3D, or the flat 2D mode with the same views drawn as cut-out pictures.
+- **Light versions** (Car page): Every vehicle in a stripped-down version that draws much faster: bolts, badges and other tiny parts are left out, and the wheels still turn and steer.
+- **Kind of view** (Camera): 325 views in 3D, including the TV drone. 2D has the same 325 plus 6 flat ones.
+- **View** (Camera): While driving, step through all of them with the view buttons. The first view is one press away.
+- **Back to the first view** (Camera)
+- **Sound** (Sound): Everything on or off.
+- **Master** (Sound): Every category has its own engine, built cylinder by cylinder in its real firing order. Tyres, stones, snow and wind are made live from what the car is doing.
+- **Engine** (Sound): Every category has its own engine, built cylinder by cylinder in its real firing order. Tyres, stones, snow and wind are made live from what the car is doing.
+- **Tyres, gravel and road** (Sound): Every category has its own engine, built cylinder by cylinder in its real firing order. Tyres, stones, snow and wind are made live from what the car is doing.
+- **Wind** (Sound): Every category has its own engine, built cylinder by cylinder in its real firing order. Tyres, stones, snow and wind are made live from what the car is doing.
+- **Thumps, gear changes, impacts** (Sound): Every category has its own engine, built cylinder by cylinder in its real firing order. Tyres, stones, snow and wind are made live from what the car is doing.
+- **Countdown beeps** (Sound): Every category has its own engine, built cylinder by cylinder in its real firing order. Tyres, stones, snow and wind are made live from what the car is doing.
+- **Engine heard from** (Sound): Muffled inside the car, open outside it.
+- **Even out loud and quiet** (Sound): Lifts what is quiet and holds back what is loud.
+- **Silent when the game is hidden** (Sound): Stops the sound when you look at another tab.
+- **Test sound** (Sound): On an iPhone or iPad the silent switch may mute the game.
+- **Sound defaults** (Sound)
+- **Co-driver voice** (Sound): Reads the road aloud: direction, then number, then anything you ought to know.
+- **Voice level** (Sound)
+- **Speed** (Sound)
+- **Timing of the calls** (Sound)
+- **Voice** (Sound): The voices this device has.
+- **Buttons** (Controls): See every button and stick as the game reads them, and give each action the button you like.
+- **Button names** (Controls): Which names the prompts use.
+- **Stick dead zone** (Controls): How far the stick moves before anything happens.
+- **Steering feel** (Controls): Lower is gentler around the middle. Full lock is always the same.
+- **Trigger dead zone** (Controls): For triggers that do not rest at zero.
+- **Swap sticks** (Controls): Steer with the right stick, look with the left.
+- **Turn the look up and down** (Controls): Pushing the look stick up looks down.
+- **Rumble** (Controls): Hits, landings and rough road, where the browser can.
+- **Keys** (Controls): Every key can be moved. The first ones are those of the original.
+- **All the controls** (Controls)
+- **Steer with** (Controls): The slider steers as gently as a stick.
+- **Button size** (Controls)
+- **Button strength** (Controls): How clearly the buttons show over the road.
+- **Left-handed** (Controls): Pedals on the left, steering on the right.
+- **High visibility** (Accessibility): A bright edge round the car, brighter corner boards and marker poles, solid black readouts and a frame round the pace notes.
+- **Colour vision** (Accessibility): Shifts the colours that are hard to tell apart. Nothing in the game is told by colour alone.
+- **Text size** (Accessibility)
+- **Readout size** (Accessibility)
+- **Show the readouts** (Accessibility): The H key and the View button do the same while driving.
+- **Camera shake** (Accessibility): Bumps, landings and hits.
+- **Lightning and flashes** (Accessibility): Softens storm lightning and photographers. Nothing in the game flashes more than three times a second.
+- **Less motion in the menus** (Accessibility)
+- **Speed in** (Game)
+- **Ask for the graphics level at each start** (Game): Off: the game starts with the last level.
+- **Play offline** (Game)
+- **Remove the offline copy** (Game)
+- **Save code** (Game): Best times, ghosts, season and settings as a piece of text to keep or to move to another device. Browsers may clear a game’s saves; this one cannot be cleared.
+- **Restore from a code** (Game)
+- **What drives the car** (Game)
+- **Credits and licences** (Game)
+- **Graphics back to the level** (Game): Clears everything picked by hand under Graphics.
+- **Reset all to default** (Game): Puts every setting back as it was the first time you opened the game: rally, car, camera, graphics, sound, film look and controls. Best times, ghosts and downloaded stages are kept.
+
 ## Findings
 
 - `games/shared/pop.js` patches a line of three.js's own shader text. This game draws with three.js node materials, which never contain that line, so the script would do nothing here. The edge light and grading are built into the game instead.

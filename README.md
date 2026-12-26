@@ -1,12 +1,12 @@
 # JORJ1989F21: Apex Rally Beta
 
-**Apex Rally Beta**. Twenty-five rallies, from Finnish gravel to real West Virginia back roads, rebuilt with photographed ground, new woods and a landmark at every rally. It is being built here, and each step is pushed as it is made.
+**Apex Rally Beta**. Twenty-five rallies, from Finnish gravel to real West Virginia back roads, rebuilt with photographed ground, new woods and a landmark at every rally. Version 0.9.
 
 Part of [J@ck's Projects](https://jorj1989f.github.io/JORJ1989F10/).
 
 | Title | Folder | Size | First version |
 | --- | --- | --- | --- |
-| Apex Rally Beta | `games/apex-rally-beta/` | 110 MB | [Apex Rally](https://jorj1989f.github.io/JORJ1989F06/games/apex-rally/) |
+| Apex Rally Beta | `games/apex-rally-beta/` | 114 MB | [Apex Rally](https://jorj1989f.github.io/JORJ1989F06/games/apex-rally/) |
 
 ## Turn the site on
 
