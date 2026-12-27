@@ -1,6 +1,6 @@
 # Infall
 
-A 3D space racing game that runs in the browser. You fly into a black hole, come out somewhere else, and race anti-gravity ships through six stages. The slowest ships in each stage are fed back to the hole.
+A 3D space racing game that runs in the browser. You fly into a black hole, come out somewhere else, and race anti-gravity ships through six stages. Five more universes, 25 areas in all, are included free and open from the start.
 
 Produced by Jack Orville Rose Jr.
 
@@ -38,6 +38,18 @@ It needs WebGL 2. Everything it uses is in this folder, so it does not load anyt
 5. Cinder Maw: a live volcano
 6. The Rim: the last orbit round the black hole
 
+## Free universes
+
+Title menu, **Universes**. Every area is unlocked. Race one, run it against the clock, or try to survive a whole universe in a row.
+
+| Universe | Areas |
+| --- | --- |
+| **The Sleepers**: Giants lie across the land, so old that forests grew on them. | The Palm, Collarbone Pass, The Beard, The Ear, The Brow |
+| **The Chain**: Something enormous was tied down here, and every link is a city block. | First Link, The Anchor, Rust Falls, The Lock, The Collar |
+| **The War That Stopped**: Two armies of colossal machines, frozen mid-swing. | Shield Wall, The Fallen, Spear Forest, The Duel, The General |
+| **The Migration**: Creatures as big as countries, walking. | The Herd, Saddle City, Underbelly, The Calf, The Bones |
+| **The Giant's House**: An ordinary home, impossibly large. You are smaller than dust. | The Floor, The Hearth, The Shelf, The Window, The Stairs |
+
 ## Resolution
 
 The first start asks how good the graphics should be before anything heavy loads: Quick, Balanced, High or 4K Ultra (3840 × 2160 rendered pixels). Settings has 720p, 1080p, 1440p and 4K as well. Auto starts small, climbs while the frame rate is good, and drops back if it is not.
@@ -57,6 +69,8 @@ If the graphics card stops during a game, the next start uses Quick graphics by 
 | `js/intro.js` | The black hole fall and the passage through |
 | `js/race.js` | Handling, rivals, contact, camera |
 | `js/stages.js` | The six stages: routes, skies, light, weather. Start here to change or add one |
+| `js/dlc/kit.js` | Tools for giant scenery, and the skies, weather and grounds the free universes share |
+| `js/dlc/u01.js` onward | The free universes, one file each. Start here to add an area |
 | `js/track.js` | Builds the road, loops, rolls and jumps |
 | `js/terrain.js`, `js/props.js` | Land, rocks, ice, city, wreckage |
 | `js/sky.js`, `js/glsl.js` | Skies, planets and black hole light bending |

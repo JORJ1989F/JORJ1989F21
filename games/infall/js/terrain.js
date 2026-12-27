@@ -24,6 +24,11 @@ function landFn(cfg, noise) {
     const r = n.ridge(wx * F, wz * F, 7, 0.52), m = smooth(-0.35, 0.5, n.fbm(x * F * 0.5 + 3, z * F * 0.5, 3) + 0.08);
     return b + Math.pow(r, 1.7) * A * 1.5 * (0.35 + m) + 16 * n.fbm(x / 170, z / 170, 5);
   };
+  if (cfg.kind === 'plain') return (x, z) => b + A * n.fbm(x * F, z * F, 5) + 5 * n.fbm(x / 70, z / 70, 3);
+  if (cfg.kind === 'folds') return (x, z) => { // creased, weathered skin
+    const wx = x + 330 * n.fbm(x * F * .6, z * F * .6, 3), wz = z + 330 * n.fbm(x * F * .6 + 9, z * F * .6, 3), c = Math.abs(n.n2(wx * F, wz * F * 1.6)), d = Math.abs(n.n2(wx * F * 4, wz * F * 4 + 3));
+    return b + A * (.55 * Math.sqrt(c) + .5 * n.fbm(x * F * .5, z * F * .5, 3)) + 26 * Math.sqrt(d) + 4 * n.fbm(x / 50, z / 50, 3);
+  };
   return (x, z) => { // volcano field
     const wx = x + 170 * n.fbm(x * F + 9, z * F, 4), wz = z + 170 * n.fbm(x * F, z * F + 31, 4);
     let h = n.ridge(wx * F * 1.2, wz * F * 1.2, 6) * A * 0.62 - A * 0.16 + 22 * n.fbm(x / 120, z / 120, 5);

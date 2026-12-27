@@ -53,7 +53,7 @@ h1,h2,h3,p{margin:0}
     <nav class="menu" aria-label="Main menu">
       <button class="go" id="bStart">Fly into the black hole</button>
       <button id="bCont" hidden>Continue</button>
-      <button id="bRace">Single race</button>
+      <button id="bRace">Universes</button>
       <button id="bHangar">Hangar</button>
       <button id="bCtl">Controls</button>
       <button id="bSet">Settings</button>
@@ -73,6 +73,7 @@ h1,h2,h3,p{margin:0}
 .act.main{background:var(--hot);border-color:var(--hot);color:#160603}.act.main:hover,.act.main:focus-visible{background:#ff7a5b}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
 #stages .list{display:grid}
+#uniList{display:flex;flex-wrap:wrap;gap:2px 20px;margin-top:14px}#uniList button{font:700 21px/1 var(--disp);min-height:40px;color:var(--dim);border-bottom:3px solid transparent}#uniList button:hover{color:var(--ink)}#uniList button[aria-pressed=true]{color:var(--ink);border-color:var(--hot)}#uniRule{margin:12px 0 10px;font-size:17px;max-width:44em}
 #stages .list button{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:16px;align-items:center;padding:9px 8px;border-top:1px solid var(--line)}
 #stages .list button:hover,#stages .list button:focus-visible{background:rgba(244,239,230,.12)}
 #stages svg{width:64px;height:46px;overflow:visible}#stages path{fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linejoin:round;vector-effect:non-scaling-stroke}
@@ -81,10 +82,12 @@ h1,h2,h3,p{margin:0}
 .seg{display:inline-flex;border:1.5px solid var(--line)}.seg button{min-height:44px;padding:0 16px;font:600 18px/1 var(--disp);color:var(--dim)}.seg button[aria-pressed=true]{background:var(--ink);color:#120d0a}
 </style>
 <section class="ui sheet" id="stages" hidden><div>
-  <h2>Single race</h2>
+  <h2>Universes</h2>
   <div class="seg" role="group" aria-label="Race type"><button id="mRace" aria-pressed="true">Full grid</button><button id="mTime" aria-pressed="false">Time trial</button></div>
-  <div class="list" id="stageList" style="margin-top:16px"></div>
-  <div class="acts"><button class="act" data-back>Back</button></div>
+  <div id="uniBox"><div id="uniList" role="group" aria-label="Universe"></div></div>
+  <p id="uniRule"></p>
+  <div class="list" id="stageList"></div>
+  <div class="acts"><button class="act main" id="uniRun">Survive all</button><button class="act" data-back>Back</button></div>
 </div></section>
 
 <style>

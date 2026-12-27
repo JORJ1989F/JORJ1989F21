@@ -8,11 +8,13 @@ import { World } from './world.js';
 import { Race, KMH, TOP } from './race.js';
 import { Intro, SPACE_SKY, LINES, FALL } from './intro.js';
 import { STAGES, RIVALS } from './stages.js';
+import { UNIVERSES } from './dlc/index.js';
 import { CHASSIS, LIVERIES } from './ship.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
 import { Track } from './track.js';
 
+const ORIGIN = { id: 'origin', name: 'The Far Side', rule: 'Where the fall first drops you. Six stages, ending at the Horizon.', areas: STAGES }, UNI = [ORIGIN, ...UNIVERSES], ALL = UNI.flatMap(u => u.areas), first = u => ALL.indexOf(UNI[u].areas[0]);
 const $ = id => document.getElementById(id), show = (id, on) => ($(id).hidden = !on);
 const SCREENS = ['pick', 'fail', 'title', 'stages', 'hangar', 'settings', 'controls', 'load', 'film', 'hud', 'pause', 'result'];
 const tidy = o => { try { localStorage.setItem('infall', JSON.stringify(o)); } catch { } };
@@ -79,34 +81,35 @@ async function boot() {
 }
 
 function title() {
-  dropRace(); if (world) { world.dispose(); world = null; } mode = 'title'; paused = false; intro.begin('title'); intro.apply(); only('title'); audio.quiet(); audio.music('drift'); const r = S.run; $('bCont').hidden = !r; if (r) $('bCont').textContent = `Continue: stage ${r.stage + 1}, ${STAGES[r.stage].name}`; focusFirst('title');
+  dropRace(); if (world) { world.dispose(); world = null; } mode = 'title'; paused = false; intro.begin('title'); intro.apply(); only('title'); audio.quiet(); audio.music('drift'); const r = S.run, ru = r && UNI.find(u => u.id === (r.uni ?? 'origin')); if (r && !ru?.areas[r.stage]) S.run = null; $('bCont').hidden = !S.run; if (S.run) $('bCont').textContent = `Continue: ${ru.areas[r.stage].name}`; focusFirst('title');
 }
 function dropRace() { if (race) { race.dispose(); race = null; } }
 
 async function loadStage(i, line) {
-  const s = STAGES[i]; mode = 'load'; stageNo = i; only('load'); busy(true); $('loadPlace').textContent = s.place; $('loadName').textContent = s.name; $('loadLine').textContent = line ?? s.line; bar(0); audio.quiet(); await frame();
+  const s = ALL[i]; mode = 'load'; stageNo = i; only('load'); busy(true); $('loadPlace').textContent = s.place; $('loadName').textContent = s.name; $('loadLine').textContent = line ?? s.line; bar(0); audio.quiet(); await frame();
   dropRace(); if (world?.stage !== s) { world?.dispose(); q = tier(); engine.setQuality(q); world = await new World(engine, baker, s, q).load(tex, async f => { bar(f); await frame(); }); }
   world.apply(); bar(1);
 }
 function makeRace() {
-  dropRace(); const s = STAGES[stageNo], alive = single ? RIVALS.map((_, i) => i) : S.run.alive;
+  dropRace(); const s = ALL[stageNo], alive = single ? RIVALS.map((_, i) => i) : S.run.alive;
   race = new Race(world, tex, audio, input, { ship: S.ship, paint: S.paint, rivals: alive, pace: S.pace, assist: S.assist, shake: S.shake, cam: S.cam, laps: trial ? 99 : s.laps, cut: single ? 4 : s.cut, solo: trial });
   race.onFinish = finish; race.onLap = (n, tm) => { const b = S.best[s.id]; if (!b || tm < b) { S.best[s.id] = tm; save(); if (b) race.say('Best lap', 1.4); } }; race.cam.aspect = innerWidth / innerHeight; drawMapBase();
 }
 async function warm() { // compile, then draw once behind the loading screen so the first real frame does not hitch
   await engine.compile(world.scene, race.cam); await engine.sync();
-  race.tour(.1); race.step(.001); race.dress(.001); world.focusSun(race.cam.position, V3(0, 0, 1)); world.weather.update(.001, V3()); fit(); engine.render(world.scene, race.cam); await engine.sync(); await frame(); engine.cut(); setTimeout(() => { if (S.busy && mode !== 'load') busy(false); }, 4000);
+  world.tick(.001, race); race.tour(.1); race.step(.001); race.dress(.001); world.focusSun(race.cam.position, V3(0, 0, 1)); world.weather.update(.001, V3()); fit(); engine.render(world.scene, race.cam); await engine.sync(); await frame(); engine.cut(); setTimeout(() => { if (S.busy && mode !== 'load') busy(false); }, 4000);
 }
 
 const guard = f => async (...a) => { try { await f(...a); } catch (e) { console.error(e); mode = 'boot'; if (!engine.renderer.getContext().isContextLost()) fail('This stage did not load', 'Try again. If it happens twice, choose a lower Detail in Settings.', null, e.message); } };
-const startRun = guard(async fresh => {
-  single = trial = false; audio.start(); if (fresh) S.run = { stage: 0, alive: RIVALS.map((_, i) => i) }; save();
-  await loadStage(S.run.stage, fresh ? 'Long-range survey, day 211. Something is out there that the charts do not show.' : null); makeRace(); await warm();
-  if (fresh) { mode = 'fall'; intro.setShip(S.ship, S.paint, tex); await intro.ready(); intro.begin('fall'); intro.apply(); only('film'); show('card', false); show('skip', true); $('say').textContent = ''; t = 0; input.flush(); $('skip').blur(); } else tour();
+const runAreas = () => UNI.find(u => u.id === (S.run?.uni ?? runUni)).areas; let runUni = 'origin';
+const startRun = guard(async (fresh, uni = 'origin') => {
+  single = trial = false; audio.start(); if (fresh) S.run = { uni, stage: 0, alive: RIVALS.map((_, i) => i) }; runUni = S.run.uni ?? 'origin'; save();
+  const fall = fresh && uni === 'origin'; await loadStage(ALL.indexOf(runAreas()[S.run.stage]), fall ? 'Long-range survey, day 211. Something is out there that the charts do not show.' : null); makeRace(); await warm();
+  if (fall) { mode = 'fall'; intro.setShip(S.ship, S.paint, tex); await intro.ready(); intro.begin('fall'); intro.apply(); only('film'); show('card', false); show('skip', true); $('say').textContent = ''; t = 0; input.flush(); $('skip').blur(); } else tour();
 });
 const startSingle = guard(async i => { single = true; audio.start(); await loadStage(i); makeRace(); await warm(); tour(); });
 function tour() {
-  mode = 'tour'; t = 0; world.apply(); engine.post.dark = 1; engine.post.flash = fade > .5 ? 1 : 0; engine.post.aberr = 0; engine.post.warp = 0; engine.cut(); only('film'); show('card', true); show('skip', true); $('range').textContent = ''; $('say').textContent = ''; const s = STAGES[stageNo]; $('cardNo').textContent = single ? s.place : `Stage ${stageNo + 1} of ${STAGES.length}. ${s.place}`; $('cardName').textContent = s.name; $('cardLine').textContent = s.line; world.lamps(0); audio.quiet(); audio.music('drift'); input.flush();
+  mode = 'tour'; t = 0; world.apply(); engine.post.dark = 1; engine.post.flash = fade > .5 ? 1 : 0; engine.post.aberr = 0; engine.post.warp = 0; engine.cut(); only('film'); show('card', true); show('skip', true); $('range').textContent = ''; $('say').textContent = ''; const s = ALL[stageNo]; $('cardNo').textContent = single ? (s.uni ? UNI.find(u => u.id === s.uni).name + '. ' : '') + s.place : `${s.uni ? UNI.find(u => u.id === s.uni).name + ', area' : 'Stage'} ${runAreas().indexOf(s) + 1} of ${runAreas().length}. ${s.place}`; $('cardName').textContent = s.name; $('cardLine').textContent = s.line; world.lamps(0); audio.quiet(); audio.music('drift'); input.flush();
 }
 function grid() { mode = 'grid'; t = 0; race.snapCam(); race.chase(.016, true); engine.cut(); engine.post.dark = 0; only('hud'); touchUI(); $('hud').classList.remove('danger'); beepN = 4; audio.music('off'); race.say(trial ? 'Time trial' : `Finish in the top ${race.cutAt}`, 1.7); }
 let beepN = 4;
@@ -119,14 +122,14 @@ function endOrder() { // rivals still on the road are placed by where they are n
 }
 function swallow() { taken = endOrder().filter(r => r.out).map(r => r.c); if (taken.includes(race.me)) taken = [race.me, ...taken.filter(c => c !== race.me)]; if (!taken.length) return results(); mode = 'swallow'; t = 0; only(); audio.quiet(); audio.swallow(); engine.cut(); }
 function results() {
-  mode = 'result'; only('result'); audio.quiet(); const rows = endOrder(), me = rows.find(r => r.c.me), last = stageNo === STAGES.length - 1, live = !me.out; let body = '';
+  mode = 'result'; only('result'); audio.quiet(); const rows = endOrder(), me = rows.find(r => r.c.me), list = single ? [] : runAreas(), at = list.indexOf(ALL[stageNo]), last = at === list.length - 1, live = !me.out; let body = '';
   rows.forEach((r, i) => { if (r.out && !rows[i - 1]?.out) body += `<tr class="cutrow"><td colspan="3">Below this line, back into the Horizon</td></tr>`; body += `<tr class="${r.c.me ? 'me' : ''} ${r.out ? 'out' : ''}"><td>${r.pos}</td><td>${r.c.name}</td><td>${i ? '+' + (r.time - rows[0].time).toFixed(2) : fmtTime(r.time)}</td></tr>`; }); $('rRows').innerHTML = body;
-  if (single) { $('rHead').textContent = live ? `${ordinal(me.pos)} place` : 'Fed to the Horizon'; $('rLead').textContent = `Best lap ${fmtTime(race.me.best)}. Track record ${fmtTime(S.best[STAGES[stageNo].id])}.`; $('rNext').hidden = true; $('rAgain').hidden = false; }
+  if (single) { $('rHead').textContent = live ? `${ordinal(me.pos)} place` : 'Fed to the Horizon'; $('rLead').textContent = `Best lap ${fmtTime(race.me.best)}. Track record ${fmtTime(S.best[ALL[stageNo].id])}.`; $('rNext').hidden = true; $('rAgain').hidden = false; }
   else if (!live) { $('rHead').textContent = 'You went back in'; $('rLead').textContent = `Finish in the top ${race.cutAt} to survive this stage. The run is still yours: try it again.`; $('rNext').hidden = true; $('rAgain').hidden = false; $('rAgain').textContent = 'Try again'; }
   else {
     const gone = rows.filter(r => r.out).map(r => r.c.name); S.run.alive = rows.filter(r => !r.out && !r.c.me).map(r => r.c.idx).sort((a, b) => a - b);
-    if (last) { $('rHead').textContent = 'You got out'; $('rLead').textContent = `The Horizon closed behind you, and the stars ahead are ones you know. Best lap ${fmtTime(race.me.best)}.`; $('rNext').hidden = true; $('rAgain').hidden = false; $('rAgain').textContent = 'Race the Rim again'; S.done = true; S.run = null; }
-    else { $('rHead').textContent = `${ordinal(me.pos)}. You survive`; $('rLead').textContent = `${gone.join(' and ')} ${gone.length > 1 ? 'are' : 'is'} gone. ${S.run.alive.length + 1} ships go on to ${STAGES[stageNo + 1].name}.`; $('rNext').hidden = false; $('rAgain').hidden = true; S.run.stage = stageNo + 1; }
+    if (last) { $('rHead').textContent = runUni === 'origin' ? 'You got out' : 'You survived it all'; $('rLead').textContent = (runUni === 'origin' ? 'The Horizon closed behind you, and the stars ahead are ones you know.' : `${UNI.find(u => u.id === runUni).name} is behind you.`) + ` Best lap ${fmtTime(race.me.best)}.`; $('rNext').hidden = true; $('rAgain').hidden = false; $('rAgain').textContent = 'Race it again'; S.done = true; S.run = null; }
+    else { $('rHead').textContent = `${ordinal(me.pos)}. You survive`; $('rLead').textContent = `${gone.join(' and ')} ${gone.length > 1 ? 'are' : 'is'} gone. ${S.run.alive.length + 1} ships go on to ${list[at + 1].name}.`; $('rNext').hidden = false; $('rAgain').hidden = true; S.run.stage = at + 1; }
     save();
   }
   if (single) $('rAgain').textContent = 'Race again'; focusFirst('result');
@@ -137,23 +140,27 @@ function pause(on) { if (on === paused) return; if (on && !['grid', 'race', 'fal
 const back = () => { save(); if (backTo === 'pause') { only('pause'); focusFirst('pause'); } else { intro.mode = 'title'; only('title'); focusFirst('title'); } };
 const open = (id, from) => { backTo = from; only(id); focusFirst(id); };
 const click = (id, f) => $(id).addEventListener('click', () => { audio.start(); audio.ui(); f(); });
-click('bStart', () => startRun(true)); click('bCont', () => startRun(false)); click('bRace', () => { stageList(); open('stages', 'title'); }); click('bHangar', () => { intro.mode = 'hangar'; hangar(); open('hangar', 'title'); }); click('bCtl', () => open('controls', 'title')); click('bSet', () => open('settings', 'title'));
+click('bStart', () => startRun(true)); click('bCont', () => startRun(false)); click('bRace', () => { trial = false; stageList(); open('stages', 'title'); }); click('bHangar', () => { intro.mode = 'hangar'; hangar(); open('hangar', 'title'); }); click('bCtl', () => open('controls', 'title')); click('bSet', () => open('settings', 'title'));
 const full = async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { $('bFull').textContent = 'Full screen is blocked here'; } };
 click('bFull', full); addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat) full(); });
 click('pGo', () => pause(false)); click('pSet', () => open('settings', 'pause')); click('pCtl', () => open('controls', 'pause')); click('pQuit', () => { audio.ctx?.resume?.(); title(); });
 click('pRe', () => { paused = false; audio.ctx?.resume?.(); if (mode === 'fall' || mode === 'throat') { intro.begin('fall'); intro.apply(); mode = 'fall'; only('film'); } else { makeRace(); world.apply(); grid(); } });
-click('bPause', () => pause(true)); click('skip', skip); click('rQuit', title); click('rNext', () => startRun(false)); click('rAgain', async () => { if (!single && !S.run) { S.run = { stage: STAGES.length - 1, alive: [0] }; } world.apply(); makeRace(); await warm(); grid(); });
+click('bPause', () => pause(true)); click('skip', skip); click('rQuit', title); click('rNext', () => startRun(false)); click('rAgain', async () => { if (!single && !S.run) { const l = UNI.find(u => u.id === runUni).areas; S.run = { uni: runUni, stage: l.length - 1, alive: [0] }; } world.apply(); makeRace(); await warm(); grid(); });
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { audio.ui(); back(); }));
-click('mRace', () => { trial = false; seg(); }); click('mTime', () => { trial = true; seg(); }); const seg = () => { $('mRace').setAttribute('aria-pressed', !trial); $('mTime').setAttribute('aria-pressed', trial); };
+click('mRace', () => { trial = false; stageList(); }); click('mTime', () => { trial = true; stageList(); }); const seg = () => { $('mRace').setAttribute('aria-pressed', !trial); $('mTime').setAttribute('aria-pressed', trial); };
 function skip() { if (mode === 'fall') { mode = 'throat'; intro.begin('throat'); } else if (mode === 'throat') arrive(); else if (mode === 'tour') grid(); }
 function arrive() { fade = 1; tour(); }
 
 const shapes = {};
-function stageList() {
-  trial = false; seg(); $('stageList').innerHTML = STAGES.map((s, i) => { if (!shapes[s.id]) { const c = new THREE.CatmullRomCurve3(s.track.pts.map(p => V3(p[0], 0, p[1])), true, 'centripetal').getPoints(90), xs = c.map(p => p.x), zs = c.map(p => p.z), x0 = Math.min(...xs), z0 = Math.min(...zs), k = Math.min(60 / (Math.max(...xs) - x0), 42 / (Math.max(...zs) - z0)); shapes[s.id] = 'M' + c.map(p => ((p.x - x0) * k + 2).toFixed(1) + ' ' + ((p.z - z0) * k + 2).toFixed(1)).join('L') + 'Z'; }
-    return `<button data-i="${i}"><svg viewBox="0 0 64 46" aria-hidden="true"><path d="${shapes[s.id]}"/></svg><span><b>${s.name}</b><small>${s.place}</small></span><em>${fmtTime(S.best[s.id])}<small>best lap</small></em></button>`; }).join('');
-  $('stageList').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { audio.start(); audio.ui(); startSingle(+b.dataset.i); }));
+const outline = s => (shapes[s.id] ??= (() => { const c = new THREE.CatmullRomCurve3(s.track.pts.map(p => V3(p[0], 0, p[1])), true, 'centripetal').getPoints(90), xs = c.map(p => p.x), zs = c.map(p => p.z), x0 = Math.min(...xs), z0 = Math.min(...zs), k = Math.min(60 / (Math.max(...xs) - x0), 42 / (Math.max(...zs) - z0)); return 'M' + c.map(p => ((p.x - x0) * k + 2).toFixed(1) + ' ' + ((p.z - z0) * k + 2).toFixed(1)).join('L') + 'Z'; })());
+let uniAt = 0;
+function stageList() { // universes first, then the areas of the one chosen
+  seg(); show('uniBox', UNI.length > 1); $('uniList').innerHTML = UNI.map((u, i) => `<button data-u="${i}" aria-pressed="${i === uniAt}">${u.name}</button>`).join(''); const u = UNI[uniAt]; $('uniRule').textContent = u.rule; show('uniRun', !trial); $('uniRun').textContent = uniAt ? `Survive all ${u.areas.length}` : 'Survive all 6, with the fall';
+  $('stageList').innerHTML = u.areas.map(s => `<button data-i="${ALL.indexOf(s)}"><svg viewBox="0 0 64 46" aria-hidden="true"><path d="${outline(s)}"/></svg><span><b>${s.name}</b><small>${s.place}</small></span><em>${fmtTime(S.best[s.id])}<small>best lap</small></em></button>`).join('');
 }
+$('stageList').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { audio.start(); audio.ui(); startSingle(+b.dataset.i); } });
+$('uniList').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { audio.start(); audio.ui(); uniAt = +b.dataset.u; stageList(); $('uniList').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); } });
+$('uniRun').addEventListener('click', () => { audio.ui(); startRun(true, UNI[uniAt].id); });
 const css = c => '#' + new THREE.Color(...c).convertLinearToSRGB().getHexString(THREE.LinearSRGBColorSpace);
 function hangar() {
   const c = CHASSIS.find(x => x.id === S.ship); $('chList').innerHTML = CHASSIS.map(x => `<button data-id="${x.id}" aria-pressed="${x === c}">${x.name}</button>`).join(''); $('chName').textContent = c.name; $('chNote').textContent = c.note;
@@ -199,7 +206,7 @@ function tick(dt) {
   else if (mode === 'race' || mode === 'finish') { race.step(dt); if (race.over) race.auto = true; vel = race.chase(dt); const m = race.me, sp = m.v / TOP; audio.engine(sp, m.th, m.boosting ? 1 : m.padT > 0 ? .4 : 0, m.wreck ? .2 : 1); audio.scrape(m.scrape > .5 ? sp : 0); P.aberr = sp * sp * .012 + (m.boosting ? .02 : 0) + (m.hull < .3 ? .04 : 0); P.vig = .30 + (m.hull < .3 ? .14 * (1 + Math.sin(t * 7)) : 0); hud(dt); if (mode === 'finish' && t > 3.2) swallow(); }
   else if (mode === 'swallow') { race.auto = true; const keep = race.cars; race.cars = keep.filter(c => !taken.includes(c)); race.step(dt); race.cars = keep; race.take(taken, t, dt); P.aberr = 0; if (t > 4.2) results(); }
   else if (mode === 'result') { race.auto = true; const keep = race.cars; race.cars = keep.filter(c => !taken.includes(c)); race.step(dt); race.cars = keep; const c = taken.includes(race.me) ? race.order[0] : race.me, a = t * .16; cam.position.copy(c.w).addScaledVector(c.fwd, Math.cos(a) * 15).addScaledVector(V3().crossVectors(c.fwd, c.up), Math.sin(a) * 13 + 2).addScaledVector(c.up, 3.6); cam.up.copy(c.up); cam.lookAt(c.w); cam.fov = 58; cam.updateProjectionMatrix(); P.aberr = 0; vel = c.fwd.clone().multiplyScalar(c.v); }
-  race?.dress(dt); if (!race) return; const f = V3(0, 0, -1).applyQuaternion(cam.quaternion); world.focusSun(mode === 'race' || mode === 'grid' ? race.me.w : cam.position, f); world.weather.update(dt, mode === 'race' || mode === 'finish' || mode === 'result' ? vel : V3()); draw();
+  race?.dress(dt); if (!race) return; world.tick(dt, race); const f = V3(0, 0, -1).applyQuaternion(cam.quaternion); world.focusSun(mode === 'race' || mode === 'grid' ? race.me.w : cam.position, f); world.weather.update(dt, mode === 'race' || mode === 'finish' || mode === 'result' ? vel : V3()); draw();
 }
 function draw() { if (mode === 'fall' || mode === 'throat' || mode === 'title') intro.render(); else if (race && world) engine.render(world.scene, race.cam); }
 function padNav() { if (!input.pad) return; const up = input.padTook(12), dn = input.padTook(13); const v = [...document.querySelectorAll('.ui:not([hidden]) button')].filter(b => b.offsetParent && b.id !== 'bPause'); if (!v.length || !$('hud').hidden || !$('film').hidden) return; const i = v.indexOf(document.activeElement); if (up || dn) v[(i + (dn ? 1 : -1) + v.length) % v.length].focus(); if (input.padTook(0)) document.activeElement?.click?.(); if (input.padTook(1)) document.querySelector('.ui:not([hidden]) [data-back]')?.click(); }
@@ -207,5 +214,5 @@ function loop(now) { raf = requestAnimationFrame(loop); const raw = (now - last)
 
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (intro) fit(); }, 120); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); mode = 'boot'; cancelAnimationFrame(raf); audio.quiet(); S.lost = true; S.busy = false; save(); fail('The graphics card stopped responding', 'Infall will use Quick graphics next time so this does not repeat. Press Try again. If the page stays dark after that, restart the browser first.', null); });
-window.infall = { engine, S, input, U, get race() { return race; }, get world() { return world; }, get intro() { return intro; }, get mode() { return mode; }, stop: () => cancelAnimationFrame(raf), tick, startSingle, startRun, title, grid, STAGES, Track };
+window.infall = { engine, S, input, U, get race() { return race; }, get world() { return world; }, get intro() { return intro; }, get mode() { return mode; }, stop: () => cancelAnimationFrame(raf), tick, startSingle, startRun, title, grid, STAGES, ALL, UNI, Track };
 boot().catch(e => { console.error(e); if (!engine.renderer.getContext().isContextLost()) fail('Infall could not start', 'Try again, and choose a lighter graphics level if you are asked.', null, e.message); });

@@ -7,6 +7,7 @@ import { Track } from './track.js';
 import { Terrain, lavaSea } from './terrain.js';
 import { bakeTexture } from './textures.js';
 import { furnish, scenery } from './props.js';
+import { Kit } from './dlc/kit.js';
 import { Weather, Trails, Sparks } from './fx.js';
 
 export class World {
@@ -32,7 +33,7 @@ export class World {
     if (stage.lavaY != null) { this.lava = lavaSea(stage.lavaY, 26000, this.track.center.x, this.track.center.z); scene.add(this.lava); }
     await step?.(.80); scene.add(this.track.mesh(tex, q, { wet: stage.wet, mark: stage.mark, strip: stage.strip }));
     await step?.(.86); this.gear = furnish(this.track, tex, stage, q); scene.add(this.gear);
-    await step?.(.90); scene.add(scenery(stage, this.track, this.terrain, tex, q)); await step?.(.97);
+    await step?.(.90); scene.add(scenery(stage, this.track, this.terrain, tex, q)); if (stage.build) { this.kit = new Kit(this, tex); stage.build(this.kit); scene.add(this.kit.g); this.kit.finish(); } await step?.(.97);
     this.weather = new Weather(stage.weather, q.level > 1 ? 1 : q.level > 0 ? .7 : .4); scene.add(this.weather.mesh);
     this.trails = new Trails(12); this.sparks = new Sparks(); scene.add(this.trails.mesh, this.sparks.mesh);
     this.apply(); await this.e.compile(scene, new THREE.PerspectiveCamera(70, 1.7, 1, 30000)); await this.e.sync(); this.lightFrom(); await this.e.sync(); return this;
@@ -49,7 +50,7 @@ export class World {
   apply() { // point the shared uniforms and grading at this stage
     const s = this.stage, p = this.e.post, C = a => new THREE.Color(...a);
     U.uFogCube.value = this.sky.fog.texture; U.uFogP.value.set(...s.fog); U.uFogGain.value = s.fogGain ?? 1; U.uSunDir.value.copy(V3(...s.sky.sun).normalize()); U.uAccent.value.copy(C(s.accent)); U.uAccent2.value.copy(C(s.accent2));
-    p.exposure = s.post.exposure ?? 1; p.sat = s.post.sat ?? 1; p.contrast = s.post.contrast ?? 1; p.tint.set(...(s.post.tint ?? [1, 1, 1])); p.shaft = ['shelf', 'hollow', 'cinder', 'ring'].includes(s.id) ? .55 : 0; p.vig = .3; p.bloom = .06; p.lift.set(0, 0, 0);
+    p.exposure = s.post.exposure ?? 1; p.sat = s.post.sat ?? 1; p.contrast = s.post.contrast ?? 1; p.tint.set(...(s.post.tint ?? [1, 1, 1])); p.shaft = s.shaft != null ? s.shaft : ['shelf', 'hollow', 'cinder', 'ring'].includes(s.id) ? .55 : 0; p.vig = .3; p.bloom = .06; p.lift.set(0, 0, 0);
   }
 
   focusSun(p, fwd) { // keep the shadow window ahead of the camera, snapped to whole texels
@@ -57,7 +58,8 @@ export class World {
     t.copy(p).addScaledVector(fwd, 72); m.lookAt(this.sun, V3(), Math.abs(this.sun.y) > .98 ? V3(1, 0, 0) : V3(0, 1, 0)); i.copy(m).invert(); t.applyMatrix4(i); t.x = Math.round(t.x / tx) * tx; t.y = Math.round(t.y / tx) * tx; t.applyMatrix4(m);
     l.target.position.copy(t); l.position.copy(t).addScaledVector(this.sun, 460); l.updateMatrixWorld(); l.target.updateMatrixWorld();
   }
-  ground(x, z) { return this.terrain ? this.terrain.height(x, z) : -1e6; }
+  tick(dt, race) { this.kit?.tick(dt, race); }
+  ground(x, z) { return this.terrain ? this.terrain.height(x, z) : this.stage.floor ? this.stage.floor.y : -1e6; }
   lamps(n, go) { this.gear.userData.lamps.forEach((m, i) => { const on = go || i < n; m.uniforms.c.value.setRGB(...(go ? [.5, 9, 2.5] : on ? [12, .5, .2] : [.05, .01, .01])); }); }
   dispose() { disposeTree(this.scene); this.gear.userData.tx.dispose(); this.terrain?.dispose(); this.env2?.dispose(); this.sky.dispose(); this.light.shadow.map?.dispose(); this.scene.clear(); }
 }

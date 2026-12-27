@@ -12,8 +12,8 @@ function vn3(x, y, z, s) {
   const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), f = t => t * t * (3 - 2 * t), u = f(x - X), v = f(y - Y), w = f(z - Z), h = (a, b, c) => hash3(X + a, Y + b, Z + c, s);
   return lerp(lerp(lerp(h(0, 0, 0), h(1, 0, 0), u), lerp(h(0, 1, 0), h(1, 1, 0), u), v), lerp(lerp(h(0, 0, 1), h(1, 0, 1), u), lerp(h(0, 1, 1), h(1, 1, 1), u), v), w);
 }
-const fb3 = (x, y, z, s, o) => { let a = 0.5, r = 0; for (let i = 0; i < o; i++) { r += a * vn3(x, y, z, s + i); x = x * 2.03 + 5.1; y = y * 2.03 + 1.7; z = z * 2.03 + 9.2; a *= 0.5; } return r; };
-function indexSphere(d) { // icosphere with shared vertices
+export const fb3 = (x, y, z, s, o) => { let a = 0.5, r = 0; for (let i = 0; i < o; i++) { r += a * vn3(x, y, z, s + i); x = x * 2.03 + 5.1; y = y * 2.03 + 1.7; z = z * 2.03 + 9.2; a *= 0.5; } return r; };
+export function indexSphere(d) { // icosphere with shared vertices
   const g = new THREE.IcosahedronGeometry(1, d), p = g.attributes.position, m = new Map(), pos = [], idx = [];
   for (let i = 0; i < p.count; i++) { const k = p.getX(i).toFixed(4) + ',' + p.getY(i).toFixed(4) + ',' + p.getZ(i).toFixed(4); let q = m.get(k); if (q == null) { q = pos.length / 3; m.set(k, q); pos.push(p.getX(i), p.getY(i), p.getZ(i)); } idx.push(q); }
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setIndex(idx); return o;
@@ -89,12 +89,12 @@ export function scatter(geo, mat, mats4, o = {}) {
   for (const list of m.values()) { const x = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((M, i) => x.setMatrixAt(i, M)); x.castShadow = !!o.cast; x.receiveShadow = !!o.recv; x.computeBoundingSphere(); grp.add(x); }
   return grp;
 }
-const M4 = (p, q, s) => new THREE.Matrix4().compose(p, q, typeof s === 'number' ? V3(s, s, s) : s);
-const rq = r => new THREE.Quaternion(r() - .5, r() - .5, r() - .5, r() - .5).normalize();
-const basis = f => new THREE.Matrix4().makeBasis(f.r.clone().negate(), f.u, f.t).setPosition(f.p);
+export const M4 = (p, q, s) => new THREE.Matrix4().compose(p, q, typeof s === 'number' ? V3(s, s, s) : s);
+export const rq = r => new THREE.Quaternion(r() - .5, r() - .5, r() - .5, r() - .5).normalize();
+export const basis = f => new THREE.Matrix4().makeBasis(f.r.clone().negate(), f.u, f.t).setPosition(f.p);
 
 // ---- track furniture shared by every stage ----
-function archGeo(w, h, thick, deep, seg = 26) { // rounded gate in the plane across the road
+export function archGeo(w, h, thick, deep, seg = 26) { // rounded gate in the plane across the road
   const pos = [], idx = [], pts = []; for (let i = 0; i <= seg; i++) { const a = Math.PI * i / seg, c = Math.cos(a), s = Math.max(0, Math.sin(a)), e = 2 / 3.4; pts.push([Math.sign(c) * Math.pow(Math.abs(c), e) * w, -3 + Math.pow(s, e) * (h + 3)]); }
   for (let i = 0; i <= seg; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(seg, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l * -1, ny = (b[0] - a[0]) / l * -1, [x, y] = pts[i], f = 1 + 0.35 * Math.abs(Math.cos(i / seg * Math.PI));
     for (const [o, z] of [[0, -deep], [thick * f, -deep * .72], [thick * f, deep * .72], [0, deep]]) pos.push(x + nx * o, y + ny * o, z); }
@@ -158,7 +158,7 @@ function tunnelMat(tex, a, b) {
 }
 
 // Pylons from the road down to the ground
-function pylons(track, tex, ground, every = 120, minH = 12) {
+export function pylons(track, tex, ground, every = 120, minH = 12) {
   const g = new THREE.Group(), f = Track.frame(), legs = [], caps = [], df = track.distField();
   for (let s = 60; s < track.length; s += every) {
     if (track.tagAt(s) & (TAG.GAP | TAG.LOOP)) continue; track.at(s, f); if (f.u.y < 0.55) continue;
@@ -181,6 +181,7 @@ export function scenery(stage, track, terrain, tex, q) {
   const split = (list, geos, mat, o) => geos.forEach((ge, i) => { const L = list.filter((_, j) => j % geos.length === i); if (L.length) g.add(scatter(ge, mat, L, o)); });
   const D = q.level > 0 ? 1 : 0;
 
+  if (stage.build) return g; // the free universes bring their own scenery
   if (terrain) g.add(pylons(track, tex, (x, z) => terrain.height(x, z)));
   if (k === 'desert' || k === 'volcano' || k === 'ice') {
     const pal = { desert: { a: [.24, .080, .035], b: [.52, .23, .11], top: [.55, .31, .17], dust: .7, scale: 15 }, volcano: { a: [.018, .016, .016], b: [.080, .066, .060], scale: 13 }, ice: { a: [.05, .06, .08], b: [.20, .24, .30], top: [.84, .88, .94], dust: 1, scale: 14 } }[k];
@@ -241,7 +242,7 @@ function city(track, tex, r, df, spots, dens, q) {
   g.add(traffic(track, r, df, 2600 * dens)); g.add(banners(track, r, df));
   return g;
 }
-function buildingMat(tex) {
+export function buildingMat(tex) {
   return patch(new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.4, roughness: 0.4 }), sh => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp,vWn,vLp,vLn;varying float vId;varying float vH;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
