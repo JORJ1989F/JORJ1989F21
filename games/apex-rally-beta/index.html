@@ -9,7 +9,8 @@
 <meta name="description" content="Apex Rally Beta: 25 rallies and road maps, 135 vehicles, eleven rivals and a co-driver, rebuilt in up to 4K.">
 <meta name="theme-color" content="#17181a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Apex Rally"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="art/icon.png"><link rel="apple-touch-icon" href="art/icon.png"><link rel="manifest" href="app.webmanifest">
-<!-- speed-first --><script>/* the browser's own Math.hypot is about five times slower than this */(function(){var S=Math.sqrt,O=Math.hypot;Math.hypot=function(a,b,c){var n=arguments.length;return n===2?S(a*a+b*b):n===3?S(a*a+b*b+c*c):O.apply(Math,arguments)}})()</script><!-- /speed-first -->
+<!-- speed-first --><script src="../shared/rumble.js"></script>
+<script>/* the browser's own Math.hypot is about five times slower than this */(function(){var S=Math.sqrt,O=Math.hypot;Math.hypot=function(a,b,c){var n=arguments.length;return n===2?S(a*a+b*b):n===3?S(a*a+b*b+c*c):O.apply(Math,arguments)}})()</script><!-- /speed-first -->
 <link rel="preload" as="font" type="font/woff2" href="fonts/barlow-condensed-latin-700-normal.woff2" crossorigin>
 <link rel="stylesheet" href="fonts/barlow.css"><link rel="stylesheet" href="apex.css"><link rel="stylesheet" href="beta.css">
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.webgpu.js","three/webgpu":"./vendor/three/build/three.webgpu.js","three/tsl":"./vendor/three/build/three.tsl.js","three/addons/":"./vendor/three/jsm/"}}</script>

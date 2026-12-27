@@ -15,7 +15,7 @@ const LEVELS = [
 export const device = (() => { const o = { gl: null, name: '', max: 0, gpu: !!navigator.gpu, touch: matchMedia('(pointer:coarse)').matches, mem: navigator.deviceMemory || 0 }; try { const c = document.createElement('canvas'), g = c.getContext('webgl2'); if (g) { o.gl = true; o.max = g.getParameter(g.MAX_TEXTURE_SIZE); const d = g.getExtension('WEBGL_debug_renderer_info'); o.name = d ? String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ''; const x = g.getExtension('WEBGL_lose_context'); x && x.loseContext(); } } catch (e) { /* none */ } return o; })();
 const weak = /Intel/i.test(device.name) && !/Arc|Iris\(R\) Xe|Iris Xe/i.test(device.name) || /Mali|Adreno [1-5]|PowerVR|SwiftShader|llvmpipe/i.test(device.name), strong = /RTX|RX [6-9]\d{3}|RX 5[67]|GTX 1[06][6-8]0|Arc.*[AB][57]|M[1-9] (Pro|Max|Ultra)/i.test(device.name);
 const tries = get('starting', 0), failed = tries > 0; // the last start never reached the menu
-const best = failed || weak || device.touch ? 'low' : strong ? 'high' : 'medium';
+const best = true || failed || weak || device.touch ? 'low' : strong ? 'high' : 'medium';
 function why(id) { if (!device.gl && !device.gpu) return 'This browser has no 3D graphics (WebGL 2) switched on.'; if (id === 'ultra' && device.max && device.max < 8192) return 'This device cannot hold pictures that large.'; if (id === 'ultra' && device.touch && innerWidth * devicePixelRatio < 2000) return 'Too heavy for a phone.'; return ''; }
 let S = get('settings', {}) || {}, sel = 0, keep = !!get('noask', false), gone = false, hold = null;
 const list = $('chList');

@@ -39,7 +39,7 @@ const store = {
 };
 // the first start copies best times, ghosts and the season over from Apex Rally; the old save is only read
 if (!store.get('moved', false)) { store.set('moved', true); try { for (const k of Object.keys(localStorage)) if (/^apexrally\.(best\.|ghostKeys$|season$)/.test(k)) { const n = 'apexrallybeta.' + k.slice(10); if (localStorage.getItem(n) == null) localStorage.setItem(n, localStorage.getItem(k)); } } catch (e) { /* storage is blocked or full */ } }
-const S = Object.assign({ renderer: 'webgpu', loc: 0, stage: 0, county: 19, seed: null, time: 'auto', car: 0, quality: 'low', voice: false, sound: true, units: 'kmh', level: 'club', blur: true, cam: 0, look: 'off', mode: '3d', v2: 0 }, store.get('settings', {}));
+const S = Object.assign({ renderer: 'webgl', loc: 0, stage: 0, county: 19, seed: null, time: 'auto', car: 0, quality: 'low', voice: false, sound: true, units: 'kmh', level: 'club', blur: true, cam: 0, look: 'off', mode: '3d', v2: 0 }, store.get('settings', {}));
 { const q = new URLSearchParams(location.search); if (q.has('2d')) S.mode = '2d'; else if (q.has('3d')) S.mode = '3d'; } // links can open either mode: ?2d or ?3d
 const is2D = () => S.mode === '2d';
 // 2D mode has every 3D view, in the same order, followed by the flat ones seen from above
@@ -91,6 +91,7 @@ function seasonLoc(loc) {
 const groundKey = () => { const T = todNow(); return (T.season || '') + ':' + ((T.wx || {}).grip || 1); };
 
 // ---------------- renderer (WebGPU, with three.js's automatic WebGL 2 fallback) ----------------
+if (!S.glFirst) { S.glFirst = 1; S.renderer = 'webgl'; store.set('settings', S); } // WebGL for everybody once; WebGPU stays a choice in the settings
 const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance', forceWebGL: S.renderer === 'webgl' });
 renderer.toneMapping = THREE.AgXToneMapping; // one filmic curve for the whole game: it holds colour in a bright sky and detail in deep shade
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -597,7 +598,7 @@ function prompts() {
   $('prompts').innerHTML = h;
 }
 setInterval(prompts, 120);
-function rumble(k, ms = 120) { if (!S.pad.rumble || dev !== 'pad') return; try { const p = [...navigator.getGamepads()].find(x => x && x.connected); p?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: clamp(k, 0, 1) * S.pad.rumble, weakMagnitude: clamp(k * 0.7, 0, 1) * S.pad.rumble }); } catch (e) { /* no motors */ } }
+function rumble(k, ms = 120) {window.Rumble&&Rumble.phone(k,ms); if (!S.pad.rumble || dev !== 'pad') return; try { const p = [...navigator.getGamepads()].find(x => x && x.connected); p?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: clamp(k, 0, 1) * S.pad.rumble, weakMagnitude: clamp(k * 0.7, 0, 1) * S.pad.rumble }); } catch (e) { /* no motors */ } }
 addEventListener('gamepaddisconnected', () => { if (dev !== 'pad') return; useDev(isTouch ? 'touch' : 'kbd'); if (['race', 'countdown'].includes(state) && !paused) { setPaused(true); $('pauseSub').textContent = 'The controller is gone. Plug it back in, or carry on with the keyboard.'; } });
 
 // ---------------- moving round the menus: controller, arrow keys and mouse share one focus ----------------
@@ -1693,7 +1694,7 @@ async function start(data) {
   await renderer.init();
   const webgpu = !!renderer.backend.isWebGPUBackend; touchLook(); grade(); accLook(); window.RallyGlare = S.glare ?? 1; $('hFps').hidden = !S.showFps;
   bootProg(0.06, 'Checking for WebGPU compute');
-  world.gpu = await Promise.race([initGPU(), new Promise(r => setTimeout(() => r(null), 4000))]);
+  world.gpu = S.renderer === 'webgl' ? null : await Promise.race([initGPU(), new Promise(r => setTimeout(() => r(null), 4000))]);
   bootProg(0.1, 'Building car'); await dressReady;
   await spawnCar();
   renderer.setAnimationLoop(frame);
