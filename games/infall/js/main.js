@@ -140,7 +140,6 @@ const click = (id, f) => $(id).addEventListener('click', () => { audio.start(); 
 click('bStart', () => startRun(true)); click('bCont', () => startRun(false)); click('bRace', () => { stageList(); open('stages', 'title'); }); click('bHangar', () => { intro.mode = 'hangar'; hangar(); open('hangar', 'title'); }); click('bCtl', () => open('controls', 'title')); click('bSet', () => open('settings', 'title'));
 const full = async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { $('bFull').textContent = 'Full screen is blocked here'; } };
 click('bFull', full); addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat) full(); });
-if (window.Library) { show('bLib', true); click('bLib', () => window.Library.leave()); } // only in J@ck's Projects
 click('pGo', () => pause(false)); click('pSet', () => open('settings', 'pause')); click('pCtl', () => open('controls', 'pause')); click('pQuit', () => { audio.ctx?.resume?.(); title(); });
 click('pRe', () => { paused = false; audio.ctx?.resume?.(); if (mode === 'fall' || mode === 'throat') { intro.begin('fall'); intro.apply(); mode = 'fall'; only('film'); } else { makeRace(); world.apply(); grid(); } });
 click('bPause', () => pause(true)); click('skip', skip); click('rQuit', title); click('rNext', () => startRun(false)); click('rAgain', async () => { if (!single && !S.run) { S.run = { stage: STAGES.length - 1, alive: [0] }; } world.apply(); makeRace(); await warm(); grid(); });

@@ -58,7 +58,7 @@ h1,h2,h3,p{margin:0}
       <button id="bCtl">Controls</button>
       <button id="bSet">Settings</button>
       <button id="bFull">Full screen</button>
-      <button id="bLib" hidden>Back to the library</button>
+      <button data-lib hidden>Back to the library</button>
     </nav>
     <footer>Produced by Jack Orville Rose Jr.</footer>
   </div>
@@ -199,7 +199,7 @@ body.touch #fps{bottom:auto;top:70px}body.touch #spd{bottom:14px;width:190px}bod
 #result .cutrow td{text-align:left!important;border-top:3px solid var(--hot);color:var(--hot);padding-top:4px;font-size:16px}
 #result p.lead{font-size:18px;margin:-8px 0 16px;max-width:42em}
 </style>
-<section class="ui sheet" id="pause" hidden><div><h2>Paused</h2><nav class="menu" aria-label="Pause menu"><button id="pGo">Resume</button><button id="pRe">Restart stage</button><button id="pSet">Settings</button><button id="pCtl">Controls</button><button id="pQuit">Quit to title</button></nav></div></section>
+<section class="ui sheet" id="pause" hidden><div><h2>Paused</h2><nav class="menu" aria-label="Pause menu"><button id="pGo">Resume</button><button id="pRe">Restart stage</button><button id="pSet">Settings</button><button id="pCtl">Controls</button><button id="pQuit">Quit to title</button><button data-lib hidden>Back to the library</button></nav></div></section>
 <section class="ui sheet" id="result" hidden><div><h2 id="rHead"></h2><p class="lead" id="rLead"></p><table><tbody id="rRows"></tbody></table><div class="acts"><button class="act main" id="rNext">Next stage</button><button class="act" id="rAgain">Race again</button><button class="act" id="rQuit">Quit to title</button></div></div></section>
 <style>
 #pick .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:20px}#pick .opts button{border:1.5px solid var(--line);background:rgba(20,15,13,.7);padding:14px 16px;min-height:92px}#pick .opts button:hover,#pick .opts button:focus-visible{background:var(--ink);color:#120d0a}
@@ -208,10 +208,12 @@ body.touch #fps{bottom:auto;top:70px}body.touch #spd{bottom:14px;width:190px}bod
 #fail ol{padding-left:1.2em;max-width:56ch;margin:14px 0 0}#fail li{margin-bottom:8px}#fail small{display:block;color:var(--dim);font-size:14px;margin-top:16px;overflow-wrap:anywhere;max-width:70ch}
 @media(max-width:480px){#pick .opts{grid-template-columns:minmax(0,1fr)}}
 </style>
-<section class="ui sheet" id="pick" hidden><div><h2>Choose your graphics</h2><p id="pickNote">Nothing heavy has loaded yet. You can change this later in Settings.</p><div class="opts" id="pickList"></div></div></section>
-<section class="ui sheet" id="fail" hidden><div><h2 id="failHead">Infall could not start</h2><p id="failWhy" style="max-width:56ch"></p><ol id="failSteps" hidden></ol><div class="acts"><button class="act main" id="failGo" onclick="location.reload()">Try again</button></div><small id="failRaw"></small></div></section>
+<section class="ui sheet" id="pick" hidden><div><h2>Choose your graphics</h2><p id="pickNote">Nothing heavy has loaded yet. You can change this later in Settings.</p><div class="opts" id="pickList"></div><div class="acts" ><button class="act" data-lib hidden>Back to the library</button></div></div></section>
+<section class="ui sheet" id="fail" hidden><div><h2 id="failHead">Infall could not start</h2><p id="failWhy" style="max-width:56ch"></p><ol id="failSteps" hidden></ol><div class="acts"><button class="act main" id="failGo" onclick="location.reload()">Try again</button><button class="act" data-lib hidden>Back to the library</button></div><small id="failRaw"></small></div></section>
 
 <script>
+// J@ck's Projects adds shared/leave.js, and then these buttons go back to it.
+if(window.Library)document.querySelectorAll('[data-lib]').forEach(b=>{b.hidden=false;b.onclick=()=>Library.leave()});
 addEventListener('error',e=>{if(window.infall||(e.target&&e.target.tagName&&e.target.tagName!=='SCRIPT'))return;const f=document.getElementById('fail');f.hidden=false;document.getElementById('load').hidden=true;document.getElementById('failWhy').textContent=(e.message||'A file did not load')+'. Check your connection, then try again.'},true);
 </script>
 <script type="module" src="js/main.js"></script>
