@@ -1,0 +1,77 @@
+// INFALL. Produced by Jack Orville Rose Jr.
+// The six stages: route, sky, land, light, weather and grading. Colours are linear light.
+// Route points are [x, z, height] in metres.
+export const STAGES = [
+  {
+    id: 'ring', name: "Breaker's Ring", place: 'Ice and wreckage, low orbit', laps: 2, cut: 2,
+    line: 'You came out of the dark above a ringed giant. So did everyone else.',
+    track: { seed: 3, scale: 1, rmin: 260, pts: [[-1400, -600, 0], [-400, -760, 20], [700, -700, 60], [1500, -300, 120], [1560, 500, 90], [900, 820, 30], [300, 420, -20], [-200, -60, -70], [-760, 120, -60], [-800, 760, 0], [-1400, 1000, 60], [-2000, 560, 60], [-2050, -150, 20]],
+      specials: [{ type: 'loop', at: 0.18, R: 95 }, { type: 'roll', at: 0.55, len: 620 }, { type: 'gap', at: 0.80, len: 190 }] },
+    accent: [1.0, .52, .20], accent2: [.35, .75, 1.0], mark: [.80, .78, .72], strip: 1,
+    sky: { stars: 1.25, nebula: 1.0, nebA: [.10, .16, .30], nebB: [.34, .15, .10], sun: [-.55, .42, -.72], sunCol: [2.6, 2.45, 2.25], sunSize: .011, hole: .05, holeDir: [.80, .26, -.54], holeN: [.35, 1, .3], holeGain: .8,
+      p1: { r: .56, dir: [.30, .02, .95], type: 0, a: [.42, .30, .20], b: [.72, .60, .45], c: [.80, .72, .60], ring: .95, axis: [.32, .92, -.22] }, p2: { r: .045, dir: [-.72, .30, .62], type: 1, a: [.22, .22, .23], b: [.5, .49, .47] } },
+    light: { dir: [-.55, .42, -.72], col: [1, .95, .88], i: 6.2, env: 1.5 }, fog: [.0000022, .00001, 0, 0], fogGain: 1,
+    weather: { type: 'dust', n: 2600, col: [.8, .85, .95], size: .03, fall: 0, a: 1.2 }, props: 'ring', post: { exposure: 1.02, sat: 1.06, contrast: 1.04 },
+  },
+  {
+    id: 'shelf', name: 'Red Shelf', place: 'Canyon country, last hour of sun', laps: 2, cut: 2,
+    line: 'Dry air, soft light, and rock on both sides.',
+    track: { seed: 12, scale: 1, rmin: 235, pts: [[-1700, 0, 70], [-1000, -500, 80], [0, -640, 100], [900, -420, 150], [1500, 100, 130], [1300, 800, 70], [600, 960, 40], [100, 520, 45], [-300, 100, 35], [-800, 300, 25], [-900, 900, 45], [-1500, 1150, 80], [-2100, 700, 100]],
+      specials: [{ type: 'gap', at: 0.27, len: 200 }, { type: 'loop', at: 0.78, R: 90 }, { type: 'tunnel', at: 0.52, len: 420 }] },
+    accent: [.62, .92, 1.0], accent2: [1.0, .55, .18], mark: [.82, .78, .70], strip: .8,
+    sky: { stars: .12, zenith: [.055, .145, .36], horizon: [.92, .58, .36], ground: [.42, .24, .15], haze: 5.2, mie: 1.1, sun: [-.70, .27, -.55], sunCol: [2.7, 1.75, 1.02], sunSize: .012, clouds: .95, cover: .49, cloudH: 1.5, cloudCol: [1.0, .92, .86], cloudDark: [.20, .19, .25], hole: .07, holeDir: [.62, .42, .66], holeN: [-.3, 1, .4], holeGain: .9,
+      p1: { r: .13, dir: [-.35, .40, .85], type: 1, a: [.30, .25, .22], b: [.55, .48, .42], c: [.6, .55, .5] } },
+    light: { dir: [-.70, .27, -.55], col: [1, .70, .45], i: 7.0, env: 1.05 }, fog: [.00020, .0032, 20, .025], fogGain: .95,
+    land: { kind: 'canyon', seed: 21, amp: 330, freq: 1 / 1250, base: -10, clear: 15, flat: 44, wall: 1.35, ground: 'sand', rockA: [.27, .085, .036], rockB: [.56, .24, .11], groundA: [.40, .19, .095], groundB: [.60, .34, .19], bands: .85, slope0: .42, slope1: .75 },
+    weather: { type: 'dust', n: 3000, col: [1, .72, .45], size: .045, fall: 0, wind: [9, .5, 4], a: 1.0 }, props: 'desert', post: { exposure: .92, sat: 1.06, contrast: 1.06 },
+  },
+  {
+    id: 'hollow', name: 'Blue Hollow', place: 'Glacier valley, polar dusk', laps: 2, cut: 2,
+    line: 'The lights in the sky are not for you.',
+    track: { seed: 25, scale: .95, rmin: 230, pts: [[-1500, -900, 40], [-500, -1000, 60], [400, -600, 110], [900, 100, 180], [1500, 700, 160], [2200, 600, 110], [2350, -200, 90], [1800, -800, 70], [1100, -600, 45], [600, -50, 20], [0, 450, 15], [-700, 900, 40], [-1500, 700, 60], [-2000, 0, 60], [-2000, -600, 50]],
+      specials: [{ type: 'roll', at: 0.12, len: 560 }, { type: 'loop', at: 0.70, R: 100 }, { type: 'tunnel', at: 0.46, len: 380 }] },
+    accent: [1.0, .60, .26], accent2: [.30, .82, 1.0], mark: [.9, .45, .12], strip: 1.1,
+    sky: { stars: .85, nebula: .28, nebA: [.08, .12, .3], nebB: [.2, .1, .22], zenith: [.006, .016, .050], horizon: [.40, .27, .36], ground: [.16, .17, .24], haze: 5.6, mie: .9, sun: [.80, .12, .58], sunCol: [2.1, 1.05, .70], sunSize: .012, clouds: .55, cover: .42, cloudH: 1.6, cloudCol: [.8, .6, .6], cloudDark: [.045, .05, .085], aurora: .50, aurA: [.16, .95, .55], aurB: [.42, .16, .85], hole: .09, holeDir: [-.72, .30, .40], holeN: [.4, 1, .1], holeGain: 1 },
+    light: { dir: [.80, .17, .58], col: [1, .60, .43], i: 5.4, env: 1.9 }, fog: [.00024, .0035, 10, .03], fogGain: .95,
+    land: { kind: 'alpine', seed: 8, amp: 430, freq: 1 / 1500, base: -30, clear: 15, flat: 50, wall: 1.0, ground: 'snow', rockA: [.055, .065, .085], rockB: [.20, .24, .30], groundA: [.62, .66, .74], groundB: [.86, .88, .92], top: [.87, .89, .93], topH: 160, topW: 150, slope0: .75, slope1: 1.15, gloss: .5, sss: [.02, .07, .12] },
+    weather: { type: 'snow', n: 5200, col: [.85, .92, 1], size: .05, fall: -5, wind: [4, 0, 2], a: 2.4 }, props: 'ice', wet: .35, post: { exposure: 1.12, sat: 1.0, contrast: 1.06, tint: [1.03, .985, 1.05] },
+  },
+  {
+    id: 'undertow', name: 'Undertow City', place: 'Three hundred storeys down, rain', laps: 2, cut: 2,
+    line: 'Millions live here. They came the same way you did.',
+    track: { seed: 41, scale: .92, rmin: 190, pts: [[-900, -1300, 150], [100, -1400, 170], [900, -1100, 210], [1200, -400, 250], [600, 0, 225], [700, 600, 180], [1300, 1000, 140], [900, 1600, 110], [0, 1500, 125], [-300, 900, 165], [-900, 700, 140], [-1500, 1100, 115], [-1900, 500, 105], [-1300, 0, 95], [-1500, -700, 115]],
+      specials: [{ type: 'roll', at: 0.05, len: 520 }, { type: 'loop', at: 0.42, R: 85 }, { type: 'tunnel', at: 0.68, len: 460 }, { type: 'gap', at: 0.88, len: 170 }] },
+    accent: [.20, .80, 1.0], accent2: [1.0, .22, .42], mark: [.75, .78, .80], strip: 1.25,
+    sky: { stars: 0, zenith: [.010, .013, .026], horizon: [.105, .080, .115], ground: [.05, .045, .065], haze: 4.2, mie: .3, sun: [.3, .8, -.5], sunCol: [.10, .13, .20], sunSize: .0002, clouds: 1, cover: .66, cloudH: 1.1, cloudCol: [.4, .5, .8], cloudDark: [.020, .020, .032], glow: .9, glowCol: [.20, .115, .13], hole: .11, holeDir: [-.45, .32, .83], holeN: [.2, 1, .5], holeGain: 1.3 },
+    light: { dir: [.3, .8, -.5], col: [.55, .72, 1], i: .8, env: 1.8 }, fog: [.00075, .0042, 0, .02], fogGain: .85,
+    weather: { type: 'rain', n: 6500, col: [.65, .78, .95], size: .020, fall: -42, wind: [5, 0, 3], a: 2.2 }, props: 'city', wet: 1, post: { exposure: 1.25, sat: 1.08, contrast: 1.05 },
+  },
+  {
+    id: 'cinder', name: 'Cinder Maw', place: 'Active caldera, falling ash', laps: 2, cut: 2,
+    line: 'The road was here first. The mountain disagrees.',
+    track: { seed: 55, scale: 1, rmin: 225, pts: [[-1600, -1000, 80], [-600, -1350, 110], [500, -1200, 150], [1300, -800, 185], [1000, -150, 215], [1500, 450, 190], [1300, 1150, 120], [500, 1350, 85], [0, 900, 80], [-600, 1000, 65], [-1100, 1500, 75], [-1800, 1200, 90], [-1700, 400, 75], [-2200, -300, 65]],
+      specials: [{ type: 'loop', at: 0.10, R: 100 }, { type: 'gap', at: 0.36, len: 210 }, { type: 'tunnel', at: 0.60, len: 420 }, { type: 'roll', at: 0.90, len: 520 }] },
+    accent: [.70, .88, 1.0], accent2: [.35, .85, 1.0], mark: [.72, .74, .78], strip: 1,
+    sky: { stars: 0, zenith: [.018, .017, .022], horizon: [.150, .060, .034], ground: [.10, .03, .012], haze: 4.6, mie: 1.0, sun: [.62, .20, .70], sunCol: [2.0, .72, .28], sunSize: .014, clouds: 1, cover: .60, cloudH: 1.2, cloudCol: [.7, .55, .48], cloudDark: [.026, .023, .026], glow: 1, glowCol: [.150, .034, .010], hole: .14, holeDir: [.35, .42, -.80], holeN: [.5, 1, 0], holeGain: .75 },
+    light: { dir: [.62, .24, .70], col: [1, .56, .36], i: 3.6, env: 1.7 }, fog: [.00026, .0034, 20, .02], fogGain: .85,
+    land: { kind: 'volcano', seed: 33, amp: 420, freq: 1 / 1300, base: -14, clear: 46, flat: 95, wall: 1.0, cones: [[-150, -150, 1500, 760], [4200, 2800, 3400, 1700], [-5200, -1800, 3800, 1900], [1500, -6200, 3600, 1500]], ground: 'basalt', rockA: [.020, .017, .017], rockB: [.085, .068, .062], groundA: [.022, .019, .019], groundB: [.075, .062, .058], slope0: .5, slope1: .9, lava: 30 }, lavaY: 30,
+    weather: { type: 'ember', n: 3400, col: [1, .36, .08], size: .05, fall: 3, wind: [6, 0, -4], a: 2.6 }, props: 'volcano', post: { exposure: 1.18, sat: 1.05, contrast: 1.06 },
+  },
+  {
+    id: 'rim', name: 'The Rim', place: 'Last orbit before the Horizon', laps: 3, cut: 1,
+    line: 'One of you leaves. There is only one door out.',
+    track: { seed: 66, scale: .95, rmin: 240, pts: [[-1800, -400, 0], [-900, -900, 60], [200, -700, 160], [900, -1100, 260], [1800, -700, 200], [1900, 200, 80], [1100, 500, 0], [1000, 1200, -80], [200, 1500, -120], [-400, 900, -60], [-1200, 1100, 40], [-1900, 700, 60], [-2300, 100, 30]],
+      specials: [{ type: 'loop', at: 0.09, R: 105 }, { type: 'roll', at: 0.33, len: 640 }, { type: 'loop', at: 0.62, R: 90, side: -1 }, { type: 'gap', at: 0.78, len: 220 }] },
+    accent: [1.0, .80, .58], accent2: [1.0, .30, .12], mark: [.85, .82, .78], strip: .9,
+    sky: { stars: 1.1, nebula: .9, nebA: [.26, .10, .05], nebB: [.10, .12, .22], sun: [.20, .20, -.96], sunCol: [.001, .001, .001], sunSize: .0001, hole: .30, holeDir: [.20, .14, -.97], holeN: [.24, 1, .26], holeGain: 1.05, diskT: 60 },
+    light: { dir: [.36, .30, -.88], col: [1, .74, .50], i: 4.6, env: 1.35 }, fog: [.0000022, .00001, 0, 0], fogGain: 1,
+    weather: { type: 'ember', n: 3600, col: [1, .55, .22], size: .045, fall: 0, wind: [40, 4, -60], a: 1.2 }, props: 'rim', post: { exposure: 1.05, sat: 1.04, contrast: 1.05 },
+  },
+];
+
+export const RIVALS = [
+  { name: 'Marrow', ship: 'anvil', paint: 3 }, { name: 'Tin Saint', ship: 'pilgrim', paint: 7 }, { name: 'Halcyon', ship: 'martlet', paint: 4 },
+  { name: 'Wick', ship: 'needle', paint: 5 }, { name: 'Ossa', ship: 'needle', paint: 6 }, { name: 'Dray', ship: 'anvil', paint: 2 },
+  { name: 'Quill', ship: 'martlet', paint: 0 }, { name: 'Nought', ship: 'pilgrim', paint: 3 }, { name: 'Sable Jane', ship: 'needle', paint: 1 },
+  { name: 'Pike', ship: 'pilgrim', paint: 5 }, { name: 'Lorn', ship: 'martlet', paint: 2 },
+];

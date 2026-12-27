@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Infall</title>
+<meta name="claude:search" content="A 3D space racing game that runs in the browser. You fly a ship into a ray-traced black hole, fall through, and race anti-gravity craft across six stages where the slowest are fed back to the hole. Banked loops, jumps, boost pads, rivals, a hangar, controller and touch support, and rendering up to 4K. Similar in feel to futuristic hover racers.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="author" content="Produced by Jack Orville Rose Jr.">
+<meta name="description" content="Infall: fall through a black hole, then race anti-gravity ships through six stages, in up to 4K. Produced by Jack Orville Rose Jr.">
+<meta name="producer" content="Produced by Jack Orville Rose Jr.">
+<link rel="icon" href="art/icon.png"><link rel="apple-touch-icon" href="art/icon.png">
+<link rel="stylesheet" href="fonts/saira.css">
+<!-- INFALL. Produced by Jack Orville Rose Jr. -->
+<script src="../shared/leave.js"></script>
+<script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js"}}</script>
+<style>
+:root{color-scheme:dark;--ink:#f4efe6;--dim:#c3bcb0;--hot:#ff5a36;--line:rgba(244,239,230,.26);--pane:rgba(10,8,8,.78);--disp:"Saira Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#050404;color:var(--ink);font:500 16px/1.45 Saira,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+body{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left;padding:0}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+.ui{position:fixed;inset:0;padding:max(20px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Game view"></canvas>
+
+<style>
+#title{background:linear-gradient(90deg,rgba(5,4,4,.74),rgba(5,4,4,.42) 34%,rgba(5,4,4,0) 58%);display:flex;flex-direction:column;justify-content:space-between;padding:clamp(20px,5vh,56px) clamp(22px,5vw,76px)}
+.mark{font:800 clamp(56px,min(13vw,17vh),172px)/.8 var(--disp);display:flex;letter-spacing:.005em;text-shadow:0 0 44px rgba(0,0,0,.55);height:1.8em;flex:none}
+.mark i{font-style:normal;display:block;transform-origin:50% 0}
+.mark i:nth-child(1){transform:scaleY(1)}.mark i:nth-child(2){transform:scaleY(1.02)}.mark i:nth-child(3){transform:scaleY(1.09)}.mark i:nth-child(4){transform:scaleY(1.24)}.mark i:nth-child(5){transform:scaleY(1.52)}.mark i:nth-child(6){transform:scaleY(2.02) skewX(-3deg)}
+#title .sub{font-size:clamp(16px,1.6vw,20px);max-width:23em;color:var(--ink);text-shadow:0 1px 12px #000}
+.menu{display:grid;gap:2px;justify-items:start}
+.menu button{font:700 clamp(22px,min(2.7vw,4.3vh),34px)/1 var(--disp);padding:6px 0;min-height:clamp(38px,5.6vh,44px);color:var(--dim);text-shadow:0 1px 14px #000;transition:color .15s,transform .15s}
+.menu button:hover,.menu button:focus-visible{color:var(--ink);transform:translateX(8px)}
+.menu .go{color:var(--ink);background:var(--hot);color:#160603;padding:12px 22px;margin-bottom:8px;text-shadow:none}
+.menu .go:hover,.menu .go:focus-visible{color:#160603;background:#ff7a5b}
+#title footer{font-size:14px;color:var(--dim);text-shadow:0 1px 8px #000}
+.low{display:grid;gap:clamp(12px,2.6vh,26px)}
+@media (max-width:640px){#title{background:linear-gradient(0deg,rgba(5,4,4,.8),rgba(5,4,4,0) 75%)}#hangar{background:linear-gradient(0deg,rgba(5,4,4,.88),rgba(5,4,4,.3) 70%,transparent)}}
+@media (max-height:560px){.mark{font-size:50px;height:1.7em}.menu button{font-size:20px;padding:2px 0;min-height:34px}#title .menu{grid-template-columns:auto auto;justify-content:start;column-gap:34px}#title .go{grid-column:1/-1}#title .sub{display:none}}
+</style>
+<section class="ui" id="title" hidden>
+  <h1 class="mark" aria-label="Infall"><i>I</i><i>N</i><i>F</i><i>A</i><i>L</i><i>L</i></h1>
+  <div class="low">
+    <p class="sub">Fall through a black hole. Race on the far side of it. The slowest ships go back in.</p>
+    <nav class="menu" aria-label="Main menu">
+      <button class="go" id="bStart">Fly into the black hole</button>
+      <button id="bCont" hidden>Continue</button>
+      <button id="bRace">Single race</button>
+      <button id="bHangar">Hangar</button>
+      <button id="bCtl">Controls</button>
+      <button id="bSet">Settings</button>
+      <button id="bFull">Full screen</button>
+      <button id="bLib" hidden>Back to the library</button>
+    </nav>
+    <footer>Produced by Jack Orville Rose Jr.</footer>
+  </div>
+</section>
+
+<style>
+.sheet{display:grid;align-items:center;justify-items:start;padding-inline:clamp(16px,5vw,76px);background:linear-gradient(90deg,rgba(5,4,4,.86),rgba(5,4,4,.55) 60%,rgba(5,4,4,.15));overflow:auto}
+.sheet>div{width:min(100%,720px);margin-block:auto}
+.sheet h2{font:800 clamp(36px,5vw,52px)/1 var(--disp);margin-bottom:18px}
+.act{font:700 20px/1 var(--disp);min-height:46px;padding:0 20px;border:1.5px solid var(--line);display:inline-flex;align-items:center;transition:background .15s,color .15s}
+.act:hover,.act:focus-visible{background:var(--ink);color:#120d0a}
+.act.main{background:var(--hot);border-color:var(--hot);color:#160603}.act.main:hover,.act.main:focus-visible{background:#ff7a5b}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+#stages .list{display:grid}
+#stages .list button{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:16px;align-items:center;padding:9px 8px;border-top:1px solid var(--line)}
+#stages .list button:hover,#stages .list button:focus-visible{background:rgba(244,239,230,.12)}
+#stages svg{width:64px;height:46px;overflow:visible}#stages path{fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#stages b{font:700 23px/1.05 var(--disp);display:block}#stages small{font-size:14px;color:var(--dim)}#stages em{font:600 19px/1 var(--disp);font-variant-numeric:tabular-nums;text-align:right}
+#stages em small{display:block;font:500 13px/1.3 Saira,sans-serif}
+.seg{display:inline-flex;border:1.5px solid var(--line)}.seg button{min-height:44px;padding:0 16px;font:600 18px/1 var(--disp);color:var(--dim)}.seg button[aria-pressed=true]{background:var(--ink);color:#120d0a}
+</style>
+<section class="ui sheet" id="stages" hidden><div>
+  <h2>Single race</h2>
+  <div class="seg" role="group" aria-label="Race type"><button id="mRace" aria-pressed="true">Full grid</button><button id="mTime" aria-pressed="false">Time trial</button></div>
+  <div class="list" id="stageList" style="margin-top:16px"></div>
+  <div class="acts"><button class="act" data-back>Back</button></div>
+</div></section>
+
+<style>
+#hangar{display:grid;grid-template-columns:minmax(0,424px);align-content:end;background:linear-gradient(90deg,rgba(5,4,4,.82),rgba(5,4,4,.4) 36%,rgba(5,4,4,0) 56%);padding-inline:clamp(16px,5vw,76px)}
+#hangar h2{font:800 clamp(36px,5vw,52px)/1 var(--disp)}
+#hangar .pick{display:flex;flex-wrap:wrap;gap:4px 20px;margin-bottom:12px}#hangar .pick button{font:700 21px/1 var(--disp);min-height:44px;color:var(--dim);border-bottom:3px solid transparent}#hangar .pick button[aria-pressed=true]{color:var(--ink);border-color:var(--hot)}
+#stats{display:grid;gap:7px;margin:14px 0}#stats div{display:grid;grid-template-columns:86px 1fr;align-items:center;font-size:15px}#stats i{height:7px;background:rgba(244,239,230,.2);display:block}#stats i::before{content:"";display:block;height:100%;width:var(--v);background:var(--ink)}
+.sw{display:flex;flex-wrap:wrap;gap:8px}.sw button{width:44px;height:44px;border:2px solid transparent;background:linear-gradient(135deg,var(--a) 62%,var(--b) 62%)}.sw button[aria-pressed=true]{border-color:var(--ink);outline:2px solid #050404;outline-offset:-5px}
+@media (max-width:640px){#hangar .acts{margin-top:14px}}
+</style>
+<section class="ui" id="hangar" hidden>
+  <div class="pick" id="chList" role="group" aria-label="Ship"></div>
+  <h2 id="chName"></h2><p id="chNote"></p>
+  <div id="stats"></div>
+  <div class="sw" id="paints" role="group" aria-label="Paint"></div>
+  <div class="acts"><button class="act main" data-back>Done</button></div>
+</section>
+
+<style>
+#settings .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,250px);gap:14px;align-items:center;border-top:1px solid var(--line);padding:5px 0;min-height:55px}
+#settings label{font-weight:600}#settings small{display:block;color:var(--dim);font-size:14px;line-height:1.3}
+select{font:600 16px Saira,sans-serif;color:var(--ink);background:#17120f;border:1.5px solid var(--line);min-height:44px;padding:0 10px;width:100%;border-radius:0}
+input[type=range]{width:100%;height:44px;accent-color:var(--hot)}input[type=checkbox]{width:26px;height:26px;accent-color:var(--hot);justify-self:start}
+@media (max-width:560px){#settings .row{grid-template-columns:minmax(0,1fr) minmax(0,150px)}}
+</style>
+<section class="ui sheet" id="settings" hidden><div>
+  <h2>Settings</h2>
+  <div class="row"><label for="sRes">Resolution<small id="resNote">Pixels drawn before scaling to your screen</small></label><select id="sRes"><option value="auto">Auto, up to 4K</option><option value="720">720p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">4K, 3840 × 2160</option></select></div>
+  <div class="row"><label for="sQual">Detail<small>Changes apply to the next stage you load</small></label><select id="sQual"><option value="0">Quick</option><option value="1">Balanced</option><option value="2">High</option><option value="3">Ultra</option></select></div>
+  <div class="row"><label for="sPace">Rivals</label><select id="sPace"><option value="0">Easy</option><option value="1">Normal</option><option value="2">Hard</option></select></div>
+  <div class="row"><label for="sAssist">Steering help<small>How much the ship follows the road by itself</small></label><input type="range" id="sAssist" min="0" max="1" step="0.05"></div>
+  <div class="row"><label for="sFx">Effects volume</label><input type="range" id="sFx" min="0" max="1" step="0.05"></div>
+  <div class="row"><label for="sMu">Music volume</label><input type="range" id="sMu" min="0" max="1" step="0.05"></div>
+  <div class="row"><label for="sBlur">Motion blur</label><input type="checkbox" id="sBlur"></div>
+  <div class="row"><label for="sShake">Camera shake</label><input type="checkbox" id="sShake"></div>
+  <div class="row"><label for="sFps">Show frame rate</label><input type="checkbox" id="sFps"></div>
+  <div class="acts"><button class="act main" data-back>Done</button></div>
+</div></section>
+
+<style>
+#controls table{border-collapse:collapse;width:100%}#controls td,#controls th{border-top:1px solid var(--line);padding:9px 10px 9px 0;text-align:left;vertical-align:top}#controls th{font:700 18px/1.2 var(--disp)}#controls td:first-child{font-weight:600}
+@media(max-width:600px){#controls table{font-size:14px}}
+</style>
+<section class="ui sheet" id="controls" hidden><div>
+  <h2>Controls</h2>
+  <table><thead><tr><th>Action</th><th>Keyboard</th><th>Controller</th><th>Touch</th></tr></thead><tbody>
+  <tr><td>Steer</td><td>A D or ← →</td><td>Left stick</td><td>Left pad</td></tr>
+  <tr><td>Thrust</td><td>W or ↑</td><td>Right trigger</td><td>Automatic</td></tr>
+  <tr><td>Brake</td><td>S or ↓</td><td>Left trigger</td><td>Brake</td></tr>
+  <tr><td>Boost</td><td>Space or Shift</td><td>A</td><td>Boost</td></tr>
+  <tr><td>Slide sideways</td><td>Q E</td><td>Right stick</td><td>–</td></tr>
+  <tr><td>Camera</td><td>C</td><td>Y</td><td>–</td></tr>
+  <tr><td>Full screen</td><td>F</td><td>–</td><td>Title menu</td></tr>
+  <tr><td>Pause</td><td>Esc or P</td><td>Start</td><td>Pause</td></tr>
+  </tbody></table>
+  <p style="margin-top:16px;max-width:60ch">Boost drains your energy. Green lanes refill it and mend the hull. Arrow pads throw you forward for free. Sit behind a rival for extra speed. Walls cost hull, and a wreck costs two seconds.</p>
+  <div class="acts"><button class="act main" data-back>Back</button></div>
+</div></section>
+
+<style>
+#load{display:grid;align-content:end;gap:12px;background:#050404;padding:clamp(22px,6vw,76px)}
+#load h2{font:800 clamp(44px,8vw,92px)/.95 var(--disp)}#load p{font-size:clamp(16px,1.8vw,20px);max-width:36em;color:var(--dim)}
+#bar{height:4px;background:rgba(244,239,230,.16);margin-top:14px}#bar i{display:block;height:100%;width:0;background:var(--hot)}
+</style>
+<section class="ui" id="load"><p id="loadPlace">Produced by Jack Orville Rose Jr.</p><h2 id="loadName">Infall</h2><p id="loadLine">Warming up the graphics card.</p><div id="bar"><i></i></div></section>
+
+<style>
+#film{pointer-events:none;display:grid;align-content:space-between}
+#film::before,#film::after{content:"";position:fixed;inset-inline:0;height:8vh;background:#000}#film::before{top:0}#film::after{bottom:0}
+#say{position:fixed;inset-inline:22px;bottom:11vh;text-align:center;font:600 clamp(20px,2.5vw,31px)/1.25 var(--disp);text-shadow:0 2px 14px #000,0 0 3px #000;transition:opacity .5s}
+#range{position:fixed;top:10.5vh;left:max(22px,env(safe-area-inset-left));font:600 21px/1.2 var(--disp);font-variant-numeric:tabular-nums;text-shadow:0 1px 10px #000}
+#skip{position:fixed;right:max(22px,env(safe-area-inset-right));bottom:calc(8vh + 14px);pointer-events:auto;background:rgba(5,4,4,.5);z-index:3}
+#card{position:fixed;left:clamp(22px,5vw,76px);bottom:13vh;text-shadow:0 2px 20px #000}#card h2{font:800 clamp(44px,8vw,96px)/.92 var(--disp)}#card p{font-size:clamp(16px,1.8vw,21px);max-width:30em}
+@media(max-width:700px){#say{bottom:calc(8vh + 74px)}#card{bottom:calc(8vh + 72px);right:22px}}
+</style>
+<section class="ui" id="film" hidden><div id="range"></div><div id="card" hidden><p id="cardNo"></p><h2 id="cardName"></h2><p id="cardLine"></p></div><p id="say" aria-live="polite"></p><button class="act" id="skip">Skip</button></section>
+
+<style>
+#hud{pointer-events:none;font-family:var(--disp);text-shadow:0 1px 9px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.7)}
+#pos{position:absolute;left:max(26px,env(safe-area-inset-left));top:20px;line-height:.86}#pos b{font-size:clamp(64px,8.5vw,116px);font-weight:800;font-variant-numeric:tabular-nums}#pos span{font-size:clamp(22px,2.4vw,32px);font-weight:600;margin-left:6px}
+#cut{font:600 clamp(16px,1.6vw,20px)/1.2 var(--disp);margin-top:8px}#hud.danger #pos b,#hud.danger #cut{color:var(--hot)}
+#near{list-style:none;margin:14px 0 0;padding:0;font:600 17px/1.42 var(--disp);font-variant-numeric:tabular-nums}#near li{display:grid;grid-template-columns:30px 100px auto;white-space:nowrap}#near .me{color:#fff}#near li:not(.me){color:#ddd6ca}#near .out{color:#ff9d86}
+#time{position:absolute;top:18px;left:50%;transform:translateX(-50%);text-align:center}#time b{font-size:clamp(26px,3vw,38px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1}#time span{display:block;font-size:18px;font-weight:600}
+#map{position:absolute;right:max(22px,env(safe-area-inset-right));top:18px;width:clamp(104px,14vw,178px);height:clamp(104px,14vw,178px)}
+#spd{position:absolute;right:max(28px,env(safe-area-inset-right));bottom:22px;text-align:right;width:min(270px,44vw)}#spd b{font-size:clamp(58px,7.4vw,100px);font-weight:800;line-height:.82;font-variant-numeric:tabular-nums}#spd span{font-size:20px;font-weight:600;margin-left:6px}
+.g{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:8px;font:600 16px/1 var(--disp);margin-top:9px;text-align:right}.g i{height:9px;background:rgba(8,6,6,.5);display:block;transform:skewX(-24deg);box-shadow:0 0 0 1px rgba(244,239,230,.35)}.g i::before{content:"";display:block;height:100%;width:100%;transform-origin:100% 50%;transform:scaleX(var(--v,1));background:var(--ink);float:right}.g.low i::before{background:var(--hot)}.g.fill i::before{background:#57ffb0}
+#msg{position:absolute;inset-inline:0;top:27%;text-align:center;font:800 clamp(46px,8vw,104px)/1 var(--disp);opacity:0;transition:opacity .18s}#msg.on{opacity:1}#msg.bad{color:var(--hot)}
+#fps{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font:500 14px/1 Saira,sans-serif;font-variant-numeric:tabular-nums}
+#bPause{position:absolute;right:max(22px,env(safe-area-inset-right));top:calc(26px + clamp(104px,14vw,178px));pointer-events:auto;font:600 17px/1 var(--disp);min-height:44px;padding:0 6px}
+#touch{position:fixed;inset:0;pointer-events:none}#touch>*{pointer-events:auto;touch-action:none;position:absolute}
+#pad{left:max(20px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));width:140px;height:140px;border-radius:50%;border:2px solid rgba(244,239,230,.45);background:rgba(5,4,4,.22)}#knob{position:absolute;left:42px;top:42px;width:52px;height:52px;border-radius:50%;background:rgba(244,239,230,.75)}
+.tb{width:92px;height:92px;border-radius:50%;border:2px solid rgba(244,239,230,.55);background:rgba(5,4,4,.3);font:700 21px/1 var(--disp);text-align:center}.tb.on{background:rgba(244,239,230,.7);color:#120d0a}#tBoost{right:max(20px,env(safe-area-inset-right));bottom:150px;border-color:var(--hot)}#tBrake{right:calc(max(20px,env(safe-area-inset-right)) + 104px);bottom:118px;width:76px;height:76px}
+@media(max-width:760px){#near{display:none}#time{top:16px}}
+body.touch #bPause{top:14px;right:calc(max(22px,env(safe-area-inset-right)) + clamp(104px,14vw,178px) + 10px)}
+@media(max-height:560px){body.touch #near{display:none}}
+@media(max-width:560px){body.touch #bPause{top:calc(26px + 104px);right:max(22px,env(safe-area-inset-right))}}
+body.touch #fps{bottom:auto;top:70px}body.touch #spd{bottom:14px;width:190px}body.touch #spd b{font-size:46px}
+</style>
+<section class="ui" id="hud" hidden>
+  <div id="pos"><b id="pN">1</b><span id="pOf">of 12</span><div id="cut"></div><ol id="near"></ol></div>
+  <div id="time"><b id="tNow">0:00.00</b><span id="lap"></span></div>
+  <canvas id="map" width="356" height="356"></canvas>
+  <button id="bPause">Pause</button>
+  <div id="spd"><b id="kmh">0</b><span>km/h</span><div class="g" id="gE">Energy<i></i></div><div class="g" id="gH">Hull<i></i></div></div>
+  <div id="msg" aria-live="polite"></div><div id="fps" hidden></div>
+  <div id="touch" hidden><div id="pad" aria-label="Steering pad"><div id="knob"></div></div><button class="tb" id="tBoost">Boost</button><button class="tb" id="tBrake">Brake</button></div>
+</section>
+
+<style>
+#pause .menu button{font-size:30px}
+#result table{border-collapse:collapse;width:100%;font:600 19px/1.2 var(--disp);font-variant-numeric:tabular-nums}#result td{padding:5px 10px 5px 0;border-top:1px solid var(--line)}#result td:first-child{width:46px}#result td:last-child{text-align:right;padding-right:6px}#result tr.me td{background:var(--ink);color:#120d0a;padding-left:8px}#result tr.out td{color:#ff9d86}#result tr.me.out td{background:var(--hot);color:#160603}
+#result .cutrow td{text-align:left!important;border-top:3px solid var(--hot);color:var(--hot);padding-top:4px;font-size:16px}
+#result p.lead{font-size:18px;margin:-8px 0 16px;max-width:42em}
+</style>
+<section class="ui sheet" id="pause" hidden><div><h2>Paused</h2><nav class="menu" aria-label="Pause menu"><button id="pGo">Resume</button><button id="pRe">Restart stage</button><button id="pSet">Settings</button><button id="pCtl">Controls</button><button id="pQuit">Quit to title</button></nav></div></section>
+<section class="ui sheet" id="result" hidden><div><h2 id="rHead"></h2><p class="lead" id="rLead"></p><table><tbody id="rRows"></tbody></table><div class="acts"><button class="act main" id="rNext">Next stage</button><button class="act" id="rAgain">Race again</button><button class="act" id="rQuit">Quit to title</button></div></div></section>
+<style>
+#pick .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:20px}#pick .opts button{border:1.5px solid var(--line);background:rgba(20,15,13,.7);padding:14px 16px;min-height:92px}#pick .opts button:hover,#pick .opts button:focus-visible{background:var(--ink);color:#120d0a}
+#pick b{font:700 27px/1.1 var(--disp);display:block}#pick .opts span{font-size:15px;line-height:1.35;display:block}#pick em{font:600 16px/1.3 var(--disp);color:var(--hot)}#pick button:hover em,#pick button:focus-visible em{color:inherit}
+#pick,#fail{background:radial-gradient(90vmin 60vmin at 78% 46%,#2a1408 0,#150a06 42%,#050404 72%)}
+#fail ol{padding-left:1.2em;max-width:56ch;margin:14px 0 0}#fail li{margin-bottom:8px}#fail small{display:block;color:var(--dim);font-size:14px;margin-top:16px;overflow-wrap:anywhere;max-width:70ch}
+@media(max-width:480px){#pick .opts{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="ui sheet" id="pick" hidden><div><h2>Choose your graphics</h2><p id="pickNote">Nothing heavy has loaded yet. You can change this later in Settings.</p><div class="opts" id="pickList"></div></div></section>
+<section class="ui sheet" id="fail" hidden><div><h2 id="failHead">Infall could not start</h2><p id="failWhy" style="max-width:56ch"></p><ol id="failSteps" hidden></ol><div class="acts"><button class="act main" id="failGo" onclick="location.reload()">Try again</button></div><small id="failRaw"></small></div></section>
+
+<script>
+addEventListener('error',e=>{if(window.infall||(e.target&&e.target.tagName&&e.target.tagName!=='SCRIPT'))return;const f=document.getElementById('fail');f.hidden=false;document.getElementById('load').hidden=true;document.getElementById('failWhy').textContent=(e.message||'A file did not load')+'. Check your connection, then try again.'},true);
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

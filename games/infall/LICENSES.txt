@@ -1,0 +1,6 @@
+Infall. Produced by Jack Orville Rose Jr.
+
+Every ship, track, landscape, sky, texture, sound and tune is made by the game's own code. It also uses:
+
+three.js 0.170.0          MIT License                 js/vendor/three-LICENSE.txt
+Saira, Saira Condensed    SIL Open Font License 1.1   fonts/OFL-saira.txt, fonts/OFL-saira-condensed.txt
