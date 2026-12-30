@@ -1,5 +1,9 @@
 # JORJ1989F21: Apex Rally Beta, Infall and Force Majeure
 
+## December 30, 2026: one copy of each game
+
+Apex Rally Beta was removed from this repo because it was an older copy. The copy in [JORJ1989F32](https://github.com/JORJ1989F/JORJ1989F32) is further along, and the four files only this copy had (`apex.css`, `beta.css` and the DSEG7 font) were added to it first. Force Majeure stays here, and its duplicate in JORJ1989F34 was removed.
+
 **Apex Rally Beta**. Twenty-five rallies, from Finnish gravel to real West Virginia back roads, rebuilt with photographed ground, new woods and a landmark at every rally. Version 0.9.
 
 **Infall**. Fall through a black hole, then race anti-gravity ships through six stages on the far side, or through five free universes with 25 giant areas. Also kept in [JORJ1989A/space](https://github.com/JORJ1989A/space).
@@ -10,7 +14,6 @@ Part of [J@ck's Projects](https://jorj1989f.github.io/JORJ1989F10/).
 
 | Title | Folder | Size | First version |
 | --- | --- | --- | --- |
-| Apex Rally Beta | `games/apex-rally-beta/` | 114 MB | [Apex Rally](https://jorj1989f.github.io/JORJ1989F06/games/apex-rally/) |
 | Infall | `games/infall/` | 4 MB | New |
 | Force Majeure | `games/force-majeure/` | 14 MB | New |
 
