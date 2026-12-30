@@ -2,7 +2,7 @@
 // Every request is answered from the copy when there is one, and refreshed from the network in the background, so
 // updates arrive on the next visit. The Settings "Download all game data" button fills the copy in one go.
 // Produced by Jack Orville Rose Jr
-const CACHE = 'apex-rally-beta-v1-kit2';
+const CACHE = 'apex-rally-beta-v1-kit7';
 const ours = (u) => u.origin === self.location.origin;
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
