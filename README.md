@@ -12,7 +12,7 @@ Part of [J@ck's Projects](https://jorj1989f.github.io/JORJ1989F10/).
 | --- | --- | --- | --- |
 | Apex Rally Beta | `games/apex-rally-beta/` | 114 MB | [Apex Rally](https://jorj1989f.github.io/JORJ1989F06/games/apex-rally/) |
 | Infall | `games/infall/` | 4 MB | New |
-| Force Majeure | `games/force-majeure/` | 4 MB | New |
+| Force Majeure | `games/force-majeure/` | 14 MB | New |
 
 ## Turn the site on
 
